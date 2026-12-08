@@ -11,84 +11,45 @@
 # Census of the last full run: 1108 mutants, of which 964 were caught, 50 did not build and 94
 # survived. Each of the 94 survivors falls under one line below.
 
-src/control_registers.rs:95 # RCTL's broadcast and strip-CRC bits share no bit (asserted beside it)
-src/control_registers.rs:121 # TCTL's pad, collision threshold and distance fields share no bit (asserted beside it)
-src/control_registers.rs:135 # TIPG's three gap fields share no bit (asserted beside it)
-src/data_plane.rs:483 # start refused a device with RCTL.EN set, so the bit is clear here and | and ^ set it alike
-src/data_plane.rs:487 # start refused a device with TCTL.EN set, so the bit is clear here and | and ^ set it alike
-src/descriptor.rs:37 # 1 >> 0 and 1 << 0 are both 1
-src/descriptor.rs:49 # the five frame error bits are distinct single bits (asserted beside them)
-src/descriptor.rs:55 # the three transmit command bits are distinct single bits (asserted beside them)
-src/descriptor.rs:68 # 1 >> 0 and 1 << 0 are both 1
-src/descriptor.rs:123 # a u16 length and the command byte at bit 24 share no bit (asserted beside it)
-src/interrupt.rs:18 # RXT0 and RXDMT0 are distinct single bits (asserted beside them)
-src/interrupt.rs:19 # RXDMT0 and RXO are distinct single bits (asserted beside them)
-src/platform_controller_hub/flush.rs:43 # the 512-byte length and the insert-FCS bit at bit 25 share no bit (asserted beside it)
-src/platform_controller_hub/flush.rs:72 # the masked register, the two thresholds and the granularity bit share no bit (asserted beside it)
-src/platform_controller_hub/link.rs:283 # the 8-microsecond beacon duration lands inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:306 # collision distance 63 at bit 12 lands inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:345 # each of the three gaps lands inside the IPGT field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:364 # both clock gate timers land inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:414 # the minimum pointer gap at bit 2 lands inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:439 # at a buffered count of zero both branches give 0 (0 / speed is 0)
-src/platform_controller_hub/link.rs:446 # no step lands on exactly 1023 for any receive buffer PBA can hold (0 to 0xFFFF KiB) at any of the three speeds, found by trying each; a value of 1023 is the only one < and <= part on
-src/platform_controller_hub/link.rs:453 # the value is at most 1023 when the loop ends, below the scale at bit 10 (the field widths are asserted beside them)
-src/platform_controller_hub/link.rs:454 # when the two platform limits are equal either one is the maximum
-src/platform_controller_hub/link.rs:493 # the two requirement bits, 31 and 15, share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:502 # the requirement bits and the send bit share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:503 # the send bit and the 13-bit encoding share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:504 # the 13-bit encoding and its copy at bit 16 share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:509 # the high water mark is at most 31, checked in latency_tolerance, and lands inside the field the word just masked out
-src/platform_controller_hub/link.rs:514 # the two sideband control bits share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:530 # one side keeps only the K1-off bit and the other clears it, so the two share no bit
-src/platform_controller_hub/link.rs:543 # the K0s minimum time lands inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/link.rs:551 # the offset field and the read enable share no bit (asserted beside them)
-src/platform_controller_hub/link.rs:562 # the offset field above bit 15 and the u16 data share no bit (asserted beside them)
-src/platform_controller_hub/non_volatile_memory.rs:99 # 1 >> 0 and 1 << 0 are both 1
-src/platform_controller_hub/non_volatile_memory.rs:117 # 1 >> 0 and 1 << 0 are both 1
-src/platform_controller_hub/non_volatile_memory.rs:196 # the mutant is the second |: FLASH_CYCLE_ERROR & DIRECT_ACCESS_ERROR is zero, which leaves the status as just read, and every error bit set in it is already written back as one and so cleared; FLASH_CYCLE_ERROR ^ DIRECT_ACCESS_ERROR, two distinct bits, is their |
-src/platform_controller_hub/non_volatile_memory.rs:204 # the write just before it carried FLASH_CYCLE_DONE back as one if it was set, which cleared it, so this write's FLASH_CYCLE_DONE lands on a zero and the device ignores it whatever the operator
-src/platform_controller_hub/non_volatile_memory.rs:227 # the control half was last written without FLASH_CYCLE_GO (read_u32_at_byte writes only the byte count and the cycle type into a zeroed half), so the half read back never has it set and | and ^ agree
-src/platform_controller_hub/non_volatile_memory.rs:260 # initialize_cycle has just written the control half as zero (the 32-bit write FreeBSD makes on SPT), so the half read back is zero and dropping it by a left shift changes nothing
-src/platform_controller_hub/non_volatile_memory.rs:261 # the control half read back is zero (see line 260), so masking it with the byte-count field or with its complement both give zero
-src/platform_controller_hub/non_volatile_memory.rs:262 # the byte count lands inside the field the line before masked out (asserted beside it)
-src/platform_controller_hub/physical_layer_device.rs:160 # a page shifted left by five has no bit in the masked five-bit register field (asserted beside it)
-src/platform_controller_hub/physical_layer_device.rs:316 # the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
-src/platform_controller_hub/physical_layer_device.rs:346 # the u16 data and the register (at most 31, checked above) at bit 16 share no bit (asserted beside it)
-src/platform_controller_hub/physical_layer_device.rs:347 # the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
-src/platform_controller_hub/physical_layer_device.rs:611 # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
-src/platform_controller_hub/sequence.rs:280 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:281 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:282 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:283 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:284 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:285 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:286 # the ULP configuration bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:308 # the two frequency bits are bits 8 and 12 (asserted beside them)
-src/platform_controller_hub/sequence.rs:341 # the two 1000BASE-T duplex bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:346 # the four 10 and 100 Mbit/s capability bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:347 # the four 10 and 100 Mbit/s capability bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:348 # the four 10 and 100 Mbit/s capability bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:381 # the two 100 Mbit/s duplex bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:386 # the two 10 Mbit/s duplex bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:655 # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
-src/platform_controller_hub/sequence.rs:708 # the 50-millisecond value lands inside the counter field the word just masked out (asserted beside it)
-src/platform_controller_hub/sequence.rs:743 # CTRL.PHY_RST is clear on every entry (each pulse writes CTRL back without it, and a global reset returns CTRL to its defaults), so setting it by | or by ^ writes the same word
-src/platform_controller_hub/sequence.rs:1040 # the strap address fits the address field the word just masked out (asserted beside it)
-src/platform_controller_hub/sequence.rs:1041 # the address field and the packet error checking bit share no bit (asserted beside it)
-src/platform_controller_hub/sequence.rs:1042 # the packet error checking and address valid bits share no bit (asserted beside it)
-src/platform_controller_hub/sequence.rs:1081 # the two OEM bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1176 # bit 22 and CTRL_EXT_PHYPDEN share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1191 # TARC0 bits 23, 24, 26 and 27 are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:1201 # TARC1 bits 24, 26 and 30 are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs:1207 # the two NFS disable bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1227 # FULL_TX_DESC_WB sets nothing outside the masked WTHRESH field except bit 24, which the next line sets again (asserted beside it)
-src/platform_controller_hub/sequence.rs:1313 # CTRL_FRCSPD and CTRL_FRCDPX share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1321 # the two I82577 configuration bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1329 # AUTO_MDI_MDIX lands inside the MDIX field the word just masked out (asserted beside it)
-src/platform_controller_hub/sequence.rs:1338 # the two pause bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1339 # the pause bits and the speed bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1340 # every choice's speed bits land inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/sequence.rs:1347 # every choice's gigabit bits land inside the field the word just masked out (asserted beside it)
-src/platform_controller_hub/sequence.rs:1353 # the two MII control bits share no bit (asserted beside them)
-src/platform_controller_hub/sequence.rs:1378 # MULTIQ_2_REQ lands inside the MULTIQ_3_REQ field the word just masked out (asserted beside it)
+src/control_registers.rs: replace | with ^ in receive_control_register_value # RCTL's broadcast and strip-CRC bits share no bit (asserted beside it)
+src/control_registers.rs: replace | with ^ in transmit_control_register_value (2 mutants) # TCTL's pad, collision threshold and distance fields share no bit (asserted beside it)
+src/control_registers.rs: replace | with ^ in transmit_inter_packet_gap_register_value (2 mutants) # TIPG's three gap fields share no bit (asserted beside it)
+src/data_plane.rs: replace | with ^ in DataPlane<R, D>::start (2 mutants) # start refused a device with RCTL.EN set, so the bit is clear here and | and ^ set it alike; start refused a device with TCTL.EN set, so the bit is clear here and | and ^ set it alike
+src/descriptor.rs: replace << with >> (2 mutants) # 1 >> 0 and 1 << 0 are both 1
+src/descriptor.rs: replace | with ^ (6 mutants) # the five frame error bits are distinct single bits (asserted beside them); the three transmit command bits are distinct single bits (asserted beside them)
+src/descriptor.rs: replace | with ^ in transmit_descriptor_command_word # a u16 length and the command byte at bit 24 share no bit (asserted beside it)
+src/interrupt.rs: replace | with ^ (2 mutants) # RXT0 and RXDMT0 are distinct single bits (asserted beside them); RXDMT0 and RXO are distinct single bits (asserted beside them)
+src/platform_controller_hub/flush.rs: replace | with ^ in dummy_transmit_descriptor_command_word # the 512-byte length and the insert-FCS bit at bit 25 share no bit (asserted beside it)
+src/platform_controller_hub/flush.rs: replace | with ^ in receive_descriptor_control_register_value_for_flush (3 mutants) # the masked register, the two thresholds and the granularity bit share no bit (asserted beside it)
+src/platform_controller_hub/link.rs: replace | with ^ in check_for_copper_link (2 mutants) # the 8-microsecond beacon duration lands inside the field the word just masked out (asserted beside it); collision distance 63 at bit 12 lands inside the field the word just masked out (asserted beside it)
+src/platform_controller_hub/link.rs: replace | with ^ in configure_for_speed (2 mutants) # each of the three gaps lands inside the IPGT field the word just masked out (asserted beside it); both clock gate timers land inside the field the word just masked out (asserted beside it)
+src/platform_controller_hub/link.rs: replace | with ^ in configure_pointer_gap # the minimum pointer gap at bit 2 lands inside the field the word just masked out (asserted beside it)
+src/platform_controller_hub/link.rs: replace < with <= in latency_tolerance # at a buffered count of zero both branches give 0 (0 / speed is 0)
+src/platform_controller_hub/link.rs: replace > with >= in latency_tolerance (2 mutants) # no step lands on exactly 1023 for any receive buffer PBA can hold (0 to 0xFFFF KiB) at any of the three speeds, found by trying each; a value of 1023 is the only one < and <= part on; when the two platform limits are equal either one is the maximum
+src/platform_controller_hub/link.rs: replace | with ^ in latency_tolerance # the value is at most 1023 when the loop ends, below the scale at bit 10 (the field widths are asserted beside them)
+src/platform_controller_hub/link.rs: replace | with ^ in report_latency_tolerance (6 mutants) # the two requirement bits, 31 and 15, share no bit (asserted beside them); the requirement bits and the send bit share no bit (asserted beside them); the send bit and the 13-bit encoding share no bit (asserted beside them); the 13-bit encoding and its copy at bit 16 share no bit (asserted beside them); the high water mark is at most 31, checked in latency_tolerance, and lands inside the field the word just masked out; the two sideband control bits share no bit (asserted beside them)
+src/platform_controller_hub/link.rs: replace | with ^ in copy_k1_off_enable # one side keeps only the K1-off bit and the other clears it, so the two share no bit
+src/platform_controller_hub/link.rs: replace | with ^ in configure_k0s_minimum_time # the K0s minimum time lands inside the field the word just masked out (asserted beside it)
+src/platform_controller_hub/link.rs: replace | with ^ in read_kumeran # the offset field and the read enable share no bit (asserted beside them)
+src/platform_controller_hub/link.rs: replace | with ^ in write_kumeran # the offset field above bit 15 and the u16 data share no bit (asserted beside them)
+src/platform_controller_hub/non_volatile_memory.rs: replace << with >> (2 mutants) # 1 >> 0 and 1 << 0 are both 1
+src/platform_controller_hub/non_volatile_memory.rs: replace | with & in initialize_cycle (2 mutants) # the mutant is the second |: FLASH_CYCLE_ERROR & DIRECT_ACCESS_ERROR is zero, which leaves the status as just read, and every error bit set in it is already written back as one and so cleared; FLASH_CYCLE_ERROR ^ DIRECT_ACCESS_ERROR, two distinct bits, is their |; the write just before it carried FLASH_CYCLE_DONE back as one if it was set, which cleared it, so this write's FLASH_CYCLE_DONE lands on a zero and the device ignores it whatever the operator
+src/platform_controller_hub/non_volatile_memory.rs: replace | with ^ in initialize_cycle (2 mutants) # the mutant is the second |: FLASH_CYCLE_ERROR & DIRECT_ACCESS_ERROR is zero, which leaves the status as just read, and every error bit set in it is already written back as one and so cleared; FLASH_CYCLE_ERROR ^ DIRECT_ACCESS_ERROR, two distinct bits, is their |; the write just before it carried FLASH_CYCLE_DONE back as one if it was set, which cleared it, so this write's FLASH_CYCLE_DONE lands on a zero and the device ignores it whatever the operator
+src/platform_controller_hub/non_volatile_memory.rs: replace | with ^ in cycle # the control half was last written without FLASH_CYCLE_GO (read_u32_at_byte writes only the byte count and the cycle type into a zeroed half), so the half read back never has it set and | and ^ agree
+src/platform_controller_hub/non_volatile_memory.rs: replace >> with << in read_u32_at_byte # initialize_cycle has just written the control half as zero (the 32-bit write FreeBSD makes on SPT), so the half read back is zero and dropping it by a left shift changes nothing
+src/platform_controller_hub/non_volatile_memory.rs: delete ! in read_u32_at_byte # the control half read back is zero (see line 260), so masking it with the byte-count field or with its complement both give zero
+src/platform_controller_hub/non_volatile_memory.rs: replace | with ^ in read_u32_at_byte # the byte count lands inside the field the line before masked out (asserted beside it)
+src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in paged_offset # a page shifted left by five has no bit in the masked five-bit register field (asserted beside it)
+src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in read_management_data_io # the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
+src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in write_management_data_io (2 mutants) # the u16 data and the register (at most 31, checked above) at bit 16 share no bit (asserted beside it); the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
+src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in read_id_at_device_number # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
+src/platform_controller_hub/sequence.rs: replace | with ^ (12 mutants) # the ULP configuration bits are distinct single bits (asserted beside them); the two frequency bits are bits 8 and 12 (asserted beside them); the two 1000BASE-T duplex bits share no bit (asserted beside them); the four 10 and 100 Mbit/s capability bits are distinct single bits (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ in AdvertisedSpeeds::capabilities (2 mutants) # the two 100 Mbit/s duplex bits share no bit (asserted beside them); the two 10 Mbit/s duplex bits share no bit (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ in is_accessible # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
+src/platform_controller_hub/sequence.rs: replace | with ^ in toggle_lanphypc # the 50-millisecond value lands inside the counter field the word just masked out (asserted beside it)
+src/platform_controller_hub/sequence.rs: replace | with ^ in physical_layer_device_reset_generic # CTRL.PHY_RST is clear on every entry (each pulse writes CTRL back without it, and a global reset returns CTRL to its defaults), so setting it by | or by ^ writes the same word
+src/platform_controller_hub/sequence.rs: replace | with ^ in write_system_management_bus_address (3 mutants) # the strap address fits the address field the word just masked out (asserted beside it); the address field and the packet error checking bit share no bit (asserted beside it); the packet error checking and address valid bits share no bit (asserted beside it)
+src/platform_controller_hub/sequence.rs: replace | with ^ in oem_bits # the two OEM bits share no bit (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ in initialize_hardware (8 mutants) # bit 22 and CTRL_EXT_PHYPDEN share no bit (asserted beside them); TARC0 bits 23, 24, 26 and 27 are distinct single bits (asserted beside them); TARC1 bits 24, 26 and 30 are distinct single bits (asserted beside them); the two NFS disable bits share no bit (asserted beside them); FULL_TX_DESC_WB sets nothing outside the masked WTHRESH field except bit 24, which the next line sets again (asserted beside it)
+src/platform_controller_hub/sequence.rs: replace | with ^ in setup_copper_link (8 mutants) # CTRL_FRCSPD and CTRL_FRCDPX share no bit (asserted beside them); the two I82577 configuration bits share no bit (asserted beside them); AUTO_MDI_MDIX lands inside the MDIX field the word just masked out (asserted beside it); the two pause bits share no bit (asserted beside them); the pause bits and the speed bits share no bit (asserted beside them); every choice's speed bits land inside the field the word just masked out (asserted beside it); every choice's gigabit bits land inside the field the word just masked out (asserted beside it); the two MII control bits share no bit (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ in transmit_errata # MULTIQ_2_REQ lands inside the MULTIQ_3_REQ field the word just masked out (asserted beside it)

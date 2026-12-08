@@ -33,7 +33,9 @@ use e1000e_ethernet::registers::{
     TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
     TRANSMIT_DESCRIPTOR_LENGTH_BYTES_REGISTER, TRANSMIT_DESCRIPTOR_TAIL_REGISTER,
 };
-use e1000e_ethernet::{DirectMemoryAccessRegion, Hardware, RECEIVE_ENTRIES, TRANSMIT_ENTRIES, layout};
+use e1000e_ethernet::{
+    DirectMemoryAccessRegion, Hardware, RECEIVE_ENTRIES, TRANSMIT_ENTRIES, layout,
+};
 use libfuzzer_sys::fuzz_target;
 use memory_address_kinds::VirtualDeviceAddress;
 use std::cell::RefCell;

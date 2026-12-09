@@ -224,13 +224,13 @@ extern "C" fn smoke_main() -> ! {
         say!("FAIL: DataPlane::start: {error}\n");
         exit_qemu(EXIT_FAIL)
     }
-    let (receive_ring, receive_bytes) = ring_as_programmed(
+    let (receive_ring, receive_ring_size_bytes) = ring_as_programmed(
         &registers,
         RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
         RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
         RECEIVE_DESCRIPTOR_LENGTH_BYTES_REGISTER,
     );
-    let (transmit_ring, transmit_bytes) = ring_as_programmed(
+    let (transmit_ring, transmit_ring_size_bytes) = ring_as_programmed(
         &registers,
         TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
         TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
@@ -242,8 +242,8 @@ extern "C" fn smoke_main() -> ! {
         fail("DataPlane::start left a ring base outside the region");
     }
     say!(
-        "step 10: DataPlane::start: receive ring at {receive_ring:#x}, {receive_bytes} bytes; \
-         transmit ring at {transmit_ring:#x}, {transmit_bytes} bytes; {} receive buffers posted; \
+        "step 10: DataPlane::start: receive ring at {receive_ring:#x}, {receive_ring_size_bytes} bytes; \
+         transmit ring at {transmit_ring:#x}, {transmit_ring_size_bytes} bytes; {} receive buffers posted; \
          receive and transmit enabled\n",
         e1000e_ethernet::RECEIVE_ENTRIES - 1
     );

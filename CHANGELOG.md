@@ -3,6 +3,15 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## 0.1.0-pre.8
+
+- Breaking: the link check reports the link every Ethernet driver reports, from
+  `ethernet_link_state`. `link::LinkReport` is `NotChecked` or `Checked(Link)`, where it was
+  `NotChecked`, `Down` or `Up { speed, full_duplex }`. An up link carries its speed as
+  `MegabitsPerSecond` (10, 100 or 1000) and its duplex as `Duplex`, both always known. `LinkSpeed`
+  and its `megabits_per_second` leave the interface. A stack that runs several drivers then matches
+  one link type instead of one per driver.
+
 ## 0.1.0-pre.7
 
 - The weekly fuzz run is not opted in: the crate ships an `unsafe trait`, and crash inputs are public.

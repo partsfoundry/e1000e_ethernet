@@ -65,12 +65,12 @@ fn is_software_flag_free(s: &SimulatedHardware) -> bool {
 fn each_speed_and_duplex_gets_freebsds_gap() {
     use LinkSpeed::*;
     for (speed, full, want) in [
-        (TenMegabitsPerSecond, false, (0xff, 0)),
-        (TenMegabitsPerSecond, true, (0x0c, 1)),
-        (HundredMegabitsPerSecond, false, (0x08, 1)),
-        (HundredMegabitsPerSecond, true, (0x0c, 1)),
-        (OneGigabitPerSecond, false, (0x08, 1)),
-        (OneGigabitPerSecond, true, (0x08, 1)),
+        (Ten, false, (0xff, 0)),
+        (Ten, true, (0x0c, 1)),
+        (Hundred, false, (0x08, 1)),
+        (Hundred, true, (0x0c, 1)),
+        (Thousand, false, (0x08, 1)),
+        (Thousand, true, (0x08, 1)),
     ] {
         assert_eq!(
             transmit_gap_and_receive_configuration(speed, full),
@@ -86,10 +86,10 @@ fn a_gigabit_link_is_configured_as_freebsd_configures_it() {
     let mut watch = LinkWatch::new(PLATFORM);
     assert_eq!(
         check_for_copper_link(&mut s, &mut watch),
-        Ok(LinkReport::Up {
-            speed: LinkSpeed::OneGigabitPerSecond,
-            full_duplex: true
-        })
+        Ok(LinkReport::Checked(Link::Up(Up::new(
+            Some(MegabitsPerSecond::new(1000)),
+            Some(Duplex::Full)
+        ))))
     );
     assert!(!watch.is_check_due());
     assert!(is_software_flag_free(&s));
@@ -153,10 +153,10 @@ fn a_ten_megabit_half_duplex_link_gets_the_long_gap_and_no_gigabit_settings() {
     let mut watch = LinkWatch::new(PLATFORM);
     assert_eq!(
         check_for_copper_link(&mut s, &mut watch),
-        Ok(LinkReport::Up {
-            speed: LinkSpeed::TenMegabitsPerSecond,
-            full_duplex: false
-        })
+        Ok(LinkReport::Checked(Link::Up(Up::new(
+            Some(MegabitsPerSecond::new(10)),
+            Some(Duplex::Half)
+        ))))
     );
     assert_eq!(
         s.mac[&mac::TRANSMIT_INTER_PACKET_GAP_REGISTER],
@@ -196,7 +196,7 @@ fn no_link_reports_no_latency_requirement_and_stays_due() {
     let mut watch = LinkWatch::new(PLATFORM);
     assert_eq!(
         check_for_copper_link(&mut s, &mut watch),
-        Ok(LinkReport::Down)
+        Ok(LinkReport::Checked(Link::Down))
     );
     assert!(watch.is_check_due());
     assert_eq!(
@@ -229,7 +229,7 @@ fn a_latched_loss_of_link_is_read_past() {
     s.link_latched_low = true;
     assert!(matches!(
         check_for_copper_link(&mut s, &mut LinkWatch::new(PLATFORM)),
-        Ok(LinkReport::Up { .. })
+        Ok(LinkReport::Checked(Link::Up(_)))
     ));
 }
 
@@ -307,7 +307,7 @@ fn a_failed_clock_gate_read_writes_nothing_and_is_noted() {
         .push(phy::PHASE_LOCKED_LOOP_CLOCK_GATE_REGISTER);
     assert!(matches!(
         check_for_copper_link(&mut s, &mut LinkWatch::new(PLATFORM)),
-        Ok(LinkReport::Up { .. })
+        Ok(LinkReport::Checked(Link::Up(_)))
     ));
     assert!(writes_to(&s, phy::PHASE_LOCKED_LOOP_CLOCK_GATE_REGISTER).is_empty());
     assert!(s.notes.iter().any(|n| matches!(
@@ -327,7 +327,7 @@ fn energy_efficient_ethernet_left_on_is_noted_and_the_link_is_up() {
     let mut watch = LinkWatch::new(PLATFORM);
     assert!(matches!(
         check_for_copper_link(&mut s, &mut watch),
-        Ok(LinkReport::Up { .. })
+        Ok(LinkReport::Checked(Link::Up(_)))
     ));
     assert!(!watch.is_check_due());
     assert!(
@@ -350,11 +350,11 @@ fn the_latency_tolerance_is_freebsds() {
     // down; each leaves 3 KiB above the drain. At 10 Mbit/s that is more than `PLATFORM`
     // allows.
     assert_eq!(
-        latency_tolerance(26, OneGigabitPerSecond, PLATFORM),
+        latency_tolerance(26, Thousand, PLATFORM),
         Ok((2 << 10 | 185, 3))
     );
     assert_eq!(
-        latency_tolerance(26, HundredMegabitsPerSecond, PLATFORM),
+        latency_tolerance(26, Hundred, PLATFORM),
         Ok((3 << 10 | 58, 3))
     );
     let unlimited = PlatformLatencyTolerance {
@@ -362,7 +362,7 @@ fn the_latency_tolerance_is_freebsds() {
         maximum_no_snoop: 0,
     };
     assert_eq!(
-        latency_tolerance(26, TenMegabitsPerSecond, unlimited),
+        latency_tolerance(26, Ten, unlimited),
         Ok((3 << 10 | 576, 3))
     );
     // The larger platform limit wins, and a lower one caps the latency and the drain: 100 × 2^10
@@ -372,7 +372,7 @@ fn the_latency_tolerance_is_freebsds() {
         maximum_no_snoop: 2 << 10 | 100,
     };
     assert_eq!(
-        latency_tolerance(26, OneGigabitPerSecond, low),
+        latency_tolerance(26, Thousand, low),
         Ok((2 << 10 | 100, 14))
     );
     // A platform that tolerates nothing gets zero, and so does a buffer under two frames; zero
@@ -381,21 +381,15 @@ fn the_latency_tolerance_is_freebsds() {
         maximum_snoop: 0,
         maximum_no_snoop: 0,
     };
-    assert_eq!(latency_tolerance(26, OneGigabitPerSecond, none), Ok((0, 0)));
-    assert_eq!(
-        latency_tolerance(2, OneGigabitPerSecond, PLATFORM),
-        Ok((0, 0))
-    );
+    assert_eq!(latency_tolerance(26, Thousand, none), Ok((0, 0)));
+    assert_eq!(latency_tolerance(2, Thousand, PLATFORM), Ok((0, 0)));
     // Two encodings of one latency: the platform's is kept only when it is strictly shorter, so
     // here the high water mark comes from the buffer's own drain, not the platform's.
     let equal = PlatformLatencyTolerance {
         maximum_snoop: 0x0fe9,
         maximum_no_snoop: 0,
     };
-    assert_eq!(
-        latency_tolerance(43, TenMegabitsPerSecond, equal),
-        Ok((0x0fe9, 3))
-    );
+    assert_eq!(latency_tolerance(43, Ten, equal), Ok((0x0fe9, 3)));
     // Scale 5 is the largest that encodes, even where the platform's limit then replaces it; a
     // latency needing scale 6 is refused before the limit is looked at.
     let capped = |encoded| PlatformLatencyTolerance {
@@ -403,16 +397,16 @@ fn the_latency_tolerance_is_freebsds() {
         maximum_no_snoop: 0,
     };
     assert_eq!(
-        latency_tolerance(1320, TenMegabitsPerSecond, capped(4 << 10 | 992)),
+        latency_tolerance(1320, Ten, capped(4 << 10 | 992)),
         Ok((4 << 10 | 992, 20))
     );
     assert_eq!(
-        latency_tolerance(42970, TenMegabitsPerSecond, capped(6 << 10 | 32)),
+        latency_tolerance(42970, Ten, capped(6 << 10 | 32)),
         Err(Error::LatencyToleranceOutOfRange)
     );
     // Above about 125 KiB the drain, counted in kilobytes, outruns the buffer, counted in KiB.
     assert_eq!(
-        latency_tolerance(1000, OneGigabitPerSecond, PLATFORM),
+        latency_tolerance(1000, Thousand, PLATFORM),
         Err(Error::LatencyToleranceOutOfRange)
     );
 }

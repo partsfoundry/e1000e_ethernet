@@ -56,6 +56,8 @@
 //! POSSIBILITY OF SUCH DAMAGE.
 //! ```
 
+use ethernet_link_state::{Duplex, Link, MegabitsPerSecond, Up};
+
 use super::physical_layer_device::{self, SoftwareFlag, registers as phy};
 use super::sequence::{BringUpObservation, Error};
 use super::{Hardware, delay_milliseconds, flush_writes, registers};
@@ -185,38 +187,52 @@ impl LinkWatch {
     }
 }
 
-/// The speed `STATUS` reports.
+/// The speed `STATUS` reports: the three rates this MAC runs at, which choose its gaps and clocks.
+/// Callers see the speed as `ethernet_link_state`'s [`MegabitsPerSecond`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum LinkSpeed {
+pub(crate) enum LinkSpeed {
     /// 10 Mbit/s.
-    TenMegabitsPerSecond,
+    Ten,
     /// 100 Mbit/s.
-    HundredMegabitsPerSecond,
+    Hundred,
     /// 1000 Mbit/s.
-    OneGigabitPerSecond,
+    Thousand,
 }
 
 impl LinkSpeed {
     /// The speed in Mbit/s, FreeBSD's `SPEED_10`, `SPEED_100` or `SPEED_1000`.
-    pub const fn megabits_per_second(self) -> u32 {
+    pub(crate) const fn megabits_per_second(self) -> u32 {
         match self {
-            LinkSpeed::TenMegabitsPerSecond => 10,
-            LinkSpeed::HundredMegabitsPerSecond => 100,
-            LinkSpeed::OneGigabitPerSecond => 1000,
+            LinkSpeed::Ten => 10,
+            LinkSpeed::Hundred => 100,
+            LinkSpeed::Thousand => 1000,
         }
     }
 
     /// `e1000_get_speed_and_duplex_copper_generic`'s reading of `STATUS`.
     const fn from_status(status: u32) -> Self {
         if status & STATUS_SPEED_1000 != 0 {
-            LinkSpeed::OneGigabitPerSecond
+            LinkSpeed::Thousand
         } else if status & STATUS_SPEED_100 != 0 {
-            LinkSpeed::HundredMegabitsPerSecond
+            LinkSpeed::Hundred
         } else {
-            LinkSpeed::TenMegabitsPerSecond
+            LinkSpeed::Ten
         }
     }
+}
+
+/// The link `STATUS` reports at `speed`, with `STATUS.FD` as `full_duplex`. `STATUS` always states
+/// both, so neither is ever unknown.
+const fn up(speed: LinkSpeed, full_duplex: bool) -> Link {
+    let duplex = if full_duplex {
+        Duplex::Full
+    } else {
+        Duplex::Half
+    };
+    Link::Up(Up::new(
+        Some(MegabitsPerSecond::new(speed.megabits_per_second())),
+        Some(duplex),
+    ))
 }
 
 /// What a [`check_for_copper_link`] found.
@@ -225,15 +241,10 @@ impl LinkSpeed {
 pub enum LinkReport {
     /// No check was due, so the hardware was not touched; the link is as last reported.
     NotChecked,
-    /// The PHY reports no link.
-    Down,
-    /// The PHY reports link, at this speed and duplex.
-    Up {
-        /// From `STATUS`.
-        speed: LinkSpeed,
-        /// `STATUS.FD`.
-        full_duplex: bool,
-    },
+    /// The check went to the hardware and found this link. [`Link::Down`] when the PHY reports no
+    /// link; otherwise [`Link::Up`] at the speed `STATUS` reports (10, 100 or 1000 Mbit/s) and the
+    /// duplex `STATUS.FD` reports, both always known.
+    Checked(Link),
 }
 
 /// **`e1000_check_for_copper_link_ich8lan`, as `em_if_update_admin_status` calls it.**
@@ -286,10 +297,10 @@ pub fn check_for_copper_link(
     copy_k1_off_enable(hardware);
     configure_k0s_minimum_time(hardware);
     let Some((speed, full_duplex)) = link else {
-        return Ok(LinkReport::Down);
+        return Ok(LinkReport::Checked(Link::Down));
     };
     watch.is_check_due = false;
-    let up = LinkReport::Up { speed, full_duplex };
+    let up = LinkReport::Checked(up(speed, full_duplex));
     if let Err(error) = disable_energy_efficient_ethernet(hardware) {
         // FreeBSD returns here, past the collision distance; `em` ignores the result and reports
         // the link up, since the flag is already clear.
@@ -325,8 +336,8 @@ fn has_link(hardware: &mut impl Hardware) -> Result<bool, Error> {
 /// otherwise; with the value for the PHY's receive configuration, 0 to "reduce Rx latency".
 const fn transmit_gap_and_receive_configuration(speed: LinkSpeed, full_duplex: bool) -> (u32, u16) {
     match (speed, full_duplex) {
-        (LinkSpeed::TenMegabitsPerSecond, false) => (0xff, 0),
-        (LinkSpeed::OneGigabitPerSecond, _) | (_, false) => (0x08, 1),
+        (LinkSpeed::Ten, false) => (0xff, 0),
+        (LinkSpeed::Thousand, _) | (_, false) => (0x08, 1),
         (_, true) => (0x0c, 1),
     }
 }
@@ -352,7 +363,7 @@ fn configure_for_speed(
         I217_RECEIVE_CONFIGURATION,
         receive_configuration,
     );
-    let gate = if speed == LinkSpeed::OneGigabitPerSecond {
+    let gate = if speed == LinkSpeed::Thousand {
         0xfa
     } else {
         0x3e8
@@ -363,7 +374,7 @@ fn configure_for_speed(
         phy::PHASE_LOCKED_LOOP_CLOCK_GATE_REGISTER,
         |v| (v & !PHASE_LOCKED_LOOP_CLOCK_GATE_MASK) | gate,
     );
-    if speed == LinkSpeed::OneGigabitPerSecond {
+    if speed == LinkSpeed::Thousand {
         update_unchecked(hardware, &f, phy::POWER_MANAGEMENT_CONTROL_REGISTER, |v| {
             v | POWER_MANAGEMENT_CONTROL_K1_CLOCK_REQUEST
         });
@@ -393,7 +404,7 @@ fn update_unchecked(
 fn configure_pointer_gap(hardware: &mut impl Hardware, speed: LinkSpeed) -> Result<(), Error> {
     let f = SoftwareFlag::acquire(hardware)?;
     let out = (|| {
-        if speed != LinkSpeed::OneGigabitPerSecond {
+        if speed != LinkSpeed::Thousand {
             return physical_layer_device::write(
                 hardware,
                 &f,

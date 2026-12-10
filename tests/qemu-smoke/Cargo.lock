@@ -12,12 +12,18 @@ dependencies = [
 
 [[package]]
 name = "e1000e_ethernet"
-version = "0.1.0-pre.7"
+version = "0.1.0-pre.8"
 dependencies = [
+ "ethernet_link_state",
  "memory_address_kinds",
 ]
 
 [[package]]
+name = "ethernet_link_state"
+version = "0.1.0-pre.1"
+source = "git+https://github.com/partsfoundry/ethernet_link_state?rev=d608c86cd4e83bc9c24069e0b15bbb4b4295e133#d608c86cd4e83bc9c24069e0b15bbb4b4295e133"
+
+[[package]]
 name = "memory_address_kinds"
-version = "0.1.0"
-source = "git+https://github.com/partsfoundry/memory_address_kinds?rev=15bc377ed2e6abf1d6ecefaaddfb3003a3a23f90#15bc377ed2e6abf1d6ecefaaddfb3003a3a23f90"
+version = "0.1.0-pre.1"
+source = "git+https://github.com/partsfoundry/memory_address_kinds?rev=708ac40ed8bbff77d27d8727938f4d90e5e0404d#708ac40ed8bbff77d27d8727938f4d90e5e0404d"

@@ -12,7 +12,7 @@ publish = false
 
 [dependencies.memory_address_kinds]
 git = "https://github.com/partsfoundry/memory_address_kinds"
-rev = "15bc377ed2e6abf1d6ecefaaddfb3003a3a23f90"
+rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d"
 
 [dependencies.e1000e_ethernet]
 path = "../.."

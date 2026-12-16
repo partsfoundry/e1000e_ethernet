@@ -1,0 +1,6 @@
+# Prose caps this repository cannot pay yet, read by helpers/prose_caps.py --baseline. One finding
+# a row: <path> <cap> <measured> <reason>. A row holds exactly the number it records, so a document
+# that grows fails, and a row whose finding is gone fails until the row is dropped.
+
+docs/bring-up.md longest 42 the register list and the choice it forces are one statement
+docs/qemu.md longest 62 the run is one sequence: transmit, receive, measure the tail write and stop

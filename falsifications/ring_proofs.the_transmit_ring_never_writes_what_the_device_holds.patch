@@ -7,10 +7,12 @@ none of the frames the driver sent.
 Expected to fail: the harness's `assert!(device.held() == outstanding)`, after the sixteenth
 frame.
 
+Region: 1 src/data_plane.rs DataPlane::transmit sha256:430eef454c5e875c56f6e088fcbc2e4c27a56467b006c5de6c7bc441fc665eaa
+
 diff --git a/src/data_plane.rs b/src/data_plane.rs
 --- a/src/data_plane.rs
 +++ b/src/data_plane.rs
-@@ -449,9 +449,6 @@
+@@ -572,9 +572,6 @@
          }
          self.reclaim();
          let next = (self.transmit_next + 1) % TRANSMIT_ENTRIES;

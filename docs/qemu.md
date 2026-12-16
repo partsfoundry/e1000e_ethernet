@@ -5,8 +5,8 @@
 direct memory access (DMA) region, performs the 82574L list in [bring-up.md](bring-up.md) step by
 step, and calls `DataPlane::start`. It then sends one Address Resolution Protocol (ARP) request to
 the gateway of QEMU's user-mode network through `DataPlane::transmit`, and takes the gateway's
-reply through `DataPlane::receive`, measures what the receive tail write costs (see
-[The receive tail write](#the-receive-tail-write)), and last calls `DataPlane::stop`, which
+reply through `DataPlane::receive`. It measures what the receive tail write costs
+(see [The receive tail write](#the-receive-tail-write)), and last calls `DataPlane::stop`, which
 switches receive and transmit off and waits for the device to stop mastering the bus before it
 returns the region. It is not part of CI: a person runs it by hand.
 
@@ -107,9 +107,9 @@ data plane owns the `Tails` implementation, and the program switches it between 
 `DataPlane::registers_mut`. A final step times 1000 stores of the value `RDT` already holds.
 
 Six runs with the Kernel Virtual Machine (KVM) and seven with QEMU's Tiny Code Generator
-(TCG) instead, with QEMU 10.2.1 on a 2.1 gigahertz Intel Xeon Platinum 8160 host and a
-16-descriptor receive ring (bursts of 15), printed medians in these ranges, in time-stamp counter
-ticks at 2.1 gigahertz:
+(TCG) instead printed medians in these ranges, in time-stamp counter ticks at 2.1 gigahertz. The
+runs used QEMU 10.2.1 on a 2.1 gigahertz Intel Xeon Platinum 8160 host and a 16-descriptor receive
+ring (bursts of 15).
 
 | | with KVM (`-accel kvm -cpu host`) | with TCG |
 |---|---|---|

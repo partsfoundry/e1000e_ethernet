@@ -44,7 +44,7 @@ The order follows FreeBSD's `em_reset`, `em_initialize_receive_unit` and
 A split driver does steps 1 to 9 in its kernel half and maps only `RECEIVE_QUEUE_PAGE` and
 `TRANSMIT_QUEUE_PAGE` into the stack half, which calls step 10 and everything after it; the ring
 base registers are in those pages. Starting and stopping the device also reach three registers of
-page 0 (`CTRL`, `RCTL` and `TCTL`), and stopping reads `STATUS` as well, so the stack half either
+page 0 (`CTRL`, `RCTL` and `TCTL`), and stopping reads `STATUS` as well. So the stack half either
 maps that page too or has its `Hardware` ask the kernel half to make them.
 
 ## I219 (Sunrise Point)

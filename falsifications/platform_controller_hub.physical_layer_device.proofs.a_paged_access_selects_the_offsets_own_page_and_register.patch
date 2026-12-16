@@ -7,10 +7,12 @@ the same input.
 
 Expected to fail: the select assertion, on any offset whose page is 0x800 or more.
 
+Region: 1 src/platform_controller_hub/physical_layer_device.rs plan_paged_access sha256:1e0226dcb8f7caa87ae02b43c48c8ec5a87438f76cf1ec11256154fd724a29be
+
 diff --git a/src/platform_controller_hub/physical_layer_device.rs b/src/platform_controller_hub/physical_layer_device.rs
 --- a/src/platform_controller_hub/physical_layer_device.rs
 +++ b/src/platform_controller_hub/physical_layer_device.rs
-@@ -420,7 +420,7 @@
+@@ -480,7 +480,7 @@
      let register = offset & MAXIMUM_PHYSICAL_LAYER_DEVICE_REGISTER_NUMBER;
      if page == BM_WUC_PAGE
          || (page > 0 && page < FIRST_PAGE_AT_PHYSICAL_LAYER_DEVICE_NUMBER_ONE)

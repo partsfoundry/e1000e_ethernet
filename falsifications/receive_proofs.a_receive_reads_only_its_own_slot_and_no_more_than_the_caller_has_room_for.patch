@@ -7,10 +7,12 @@ frame unread.
 Expected to fail: the harness's `assert!(offset == layout::receive_buffer(slot))` in
 `read_bytes`, at the first delivered frame.
 
+Region: 1 src/data_plane.rs DataPlane::receive sha256:c5a15e954c4b734caf02d5e2f4d8180fe69cdcda2f32d45af03bd7dec485a177
+
 diff --git a/src/data_plane.rs b/src/data_plane.rs
 --- a/src/data_plane.rs
 +++ b/src/data_plane.rs
-@@ -404,7 +404,7 @@
+@@ -523,7 +523,7 @@
              device.barrier();
              let got = match verdict {
                  ReceiveVerdict::Frame(n) => {

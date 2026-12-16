@@ -5,10 +5,13 @@ reads as not yet written or a frame is delivered, however many laps of the ring 
 
 Expected to fail: the harness's `assert!` on the count of status words read, at the sixty-fifth read.
 
+Region: 1 src/data_plane.rs DataPlane::receive sha256:e0a27abbdef7dbb247c809703d2212406c41da13307e2d2725ecc71b3b828fb1
+Region: 2 src/data_plane.rs DataPlane::receive sha256:25e620a24d6acedfd4d28b438cf6762b35a7b1a6d389eeaabc72f0301b8c0bb2
+
 diff --git a/src/data_plane.rs b/src/data_plane.rs
 --- a/src/data_plane.rs
 +++ b/src/data_plane.rs
-@@ -392,7 +392,7 @@
+@@ -511,7 +511,7 @@
          let Some(Owned { region, device }) = &mut self.owned else {
              unreachable!("taken only by stop and drop, which consume the data plane")
          };
@@ -17,7 +20,7 @@ diff --git a/src/data_plane.rs b/src/data_plane.rs
              let descriptor_offset = layout::receive_descriptor(self.receive_next);
              let word = region.read_u64(descriptor_offset + 8);
              let verdict = receive_verdict(word, out.len());
-@@ -432,7 +432,6 @@
+@@ -551,7 +551,6 @@
                  return got;
              }
          }

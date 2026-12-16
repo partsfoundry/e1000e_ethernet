@@ -6,10 +6,12 @@ those pages is planned as an access at PHY number 2 instead of being refused.
 Expected to fail: the harness's `assert!(plan_paged_access(off).is_err())`, on any offset whose
 page is from 1 to 767.
 
+Region: 1 src/platform_controller_hub/physical_layer_device.rs plan_paged_access sha256:028e741a03abd2d8142eb999c98a715b4a9b5f00c363dd0c43786a3ff9ccf87a
+
 diff --git a/src/platform_controller_hub/physical_layer_device.rs b/src/platform_controller_hub/physical_layer_device.rs
 --- a/src/platform_controller_hub/physical_layer_device.rs
 +++ b/src/platform_controller_hub/physical_layer_device.rs
-@@ -418,9 +418,7 @@ pub struct PagedAccessPlan {
+@@ -478,9 +478,7 @@
  pub const fn plan_paged_access(offset: u32) -> Result<PagedAccessPlan, Error> {
      let page = offset >> PHYSICAL_LAYER_DEVICE_PAGE_SHIFT;
      let register = offset & MAXIMUM_PHYSICAL_LAYER_DEVICE_REGISTER_NUMBER;

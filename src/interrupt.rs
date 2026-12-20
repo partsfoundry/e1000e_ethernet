@@ -167,7 +167,7 @@ mod tests {
     /// OpenBSD's `DEFAULT_ITR` is `1000000000/(MAX_INTS_PER_SEC * 256)` with `MAX_INTS_PER_SEC`
     /// 8,000 (`if_em.h`), in C's integer division: 488 units of 256 ns.
     #[test]
-    fn the_throttle_is_openbsds_default_of_eight_thousand_a_second() {
+    fn the_throttle_is_openbsds_default_of_eight_thousand_per_second() {
         const MAXIMUM_INTERRUPTS_PER_SECOND: u32 = 8_000;
         assert_eq!(
             INTERRUPT_THROTTLING_REGISTER_VALUE,

@@ -630,7 +630,7 @@ mod tests {
     /// last one there is, page `MAXIMUM_PAGE` is the last whose select fits, and register 15 is the
     /// last one reached without a page select.
     #[test]
-    fn the_last_register_and_the_last_page_are_reachable_and_one_past_is_not() {
+    fn the_maximum_register_and_page_are_reachable_and_one_past_is_not() {
         let mut s = SimulatedHardware::new(PhysicalLayerDeviceStartState::Healthy, true);
         assert!(
             physical_layer_device::read_management_data_io(

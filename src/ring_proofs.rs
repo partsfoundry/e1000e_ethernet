@@ -7,12 +7,12 @@ use super::*;
 
 const ENTRIES: u16 = TRANSMIT_ENTRIES;
 
-/// The device's side of the transmit ring: the second word of each descriptor, the tail the
+/// The device's side of the transmit ring: the command word of each descriptor, the tail the
 /// driver last wrote, and the next descriptor the device completes. The descriptors from
 /// `completed` up to `tail` are the device's; every other one is the driver's, and one the driver
 /// wrote that is no longer the device's reads back as sent.
 struct TransmitDevice {
-    second_words: [Cell<u64>; ENTRIES as usize],
+    command_words: [Cell<u64>; ENTRIES as usize],
     tail: Cell<u16>,
     completed: Cell<u16>,
 }
@@ -51,7 +51,7 @@ impl TransmitDevice {
 struct Region<'a>(&'a TransmitDevice);
 
 // SAFETY: no memory stands behind it and no device reads it; the harness models only the
-// descriptors' second words and checks every write.
+// descriptors' command words and checks every write.
 #[allow(unsafe_code)]
 unsafe impl DirectMemoryAccessRegion for Region<'_> {
     fn direct_memory_access_bus_address(&self) -> VirtualDeviceAddress {
@@ -60,7 +60,7 @@ unsafe impl DirectMemoryAccessRegion for Region<'_> {
     fn read_u64(&self, offset: u64) -> u64 {
         match TransmitDevice::transmit_slot(offset) {
             Some((index, true)) if offset % 16 == 8 => {
-                let word = self.0.second_words[usize::from(index)].get();
+                let word = self.0.command_words[usize::from(index)].get();
                 // A descriptor the driver wrote and the device no longer holds has been sent.
                 if word != 0 && !self.0.holds(index) {
                     word | u64::from(TRANSMIT_STATUS_DESCRIPTOR_DONE) << 32
@@ -79,7 +79,7 @@ unsafe impl DirectMemoryAccessRegion for Region<'_> {
                 "a descriptor the device holds was written"
             );
             if offset % 16 == 8 {
-                self.0.second_words[usize::from(index)].set(value);
+                self.0.command_words[usize::from(index)].set(value);
             }
         }
     }
@@ -141,7 +141,7 @@ const STEPS: u32 = 18;
 #[kani::unwind(66)]
 fn the_transmit_ring_never_writes_what_the_device_holds() {
     let device = TransmitDevice {
-        second_words: core::array::from_fn(|_| Cell::new(0)),
+        command_words: core::array::from_fn(|_| Cell::new(0)),
         tail: Cell::new(0),
         completed: Cell::new(0),
     };

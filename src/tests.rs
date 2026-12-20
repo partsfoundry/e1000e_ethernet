@@ -1456,10 +1456,10 @@ fn start_refuses_a_running_or_disabled_device_and_writes_nothing() {
     }
 }
 
-/// A started data plane has enabled receive and transmit, so a second start refuses and changes
+/// A started data plane has enabled receive and transmit, so a repeated start refuses and changes
 /// nothing the first one set up.
 #[test]
-fn a_second_start_refuses() {
+fn a_repeated_start_refuses() {
     let (simulator, mut data_plane) = started();
     let log_before = simulator.borrow().log.len();
     assert_eq!(data_plane.start(), Err(StartError::DeviceRunning));

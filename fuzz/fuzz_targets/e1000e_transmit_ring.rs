@@ -33,8 +33,8 @@ const BUS_ADDRESS: u64 = 0x1000_0000;
 
 /// The device's side of the transmit ring.
 struct Device {
-    /// The second word of each descriptor as the driver last wrote it.
-    second_words: [Cell<u64>; ENTRIES as usize],
+    /// The command word of each descriptor as the driver last wrote it.
+    command_words: [Cell<u64>; ENTRIES as usize],
     /// The tail the driver last wrote.
     tail: Cell<u16>,
     /// The next descriptor an honest device completes.
@@ -84,7 +84,7 @@ unsafe impl DirectMemoryAccessRegion for Region<'_> {
     fn read_u64(&self, offset: u64) -> u64 {
         match Device::slot(offset) {
             Some((index, true)) if offset % 16 == 8 => {
-                let word = self.0.second_words[usize::from(index)].get();
+                let word = self.0.command_words[usize::from(index)].get();
                 let junk = self.0.junk.get() & !(u64::from(TRANSMIT_STATUS_DESCRIPTOR_DONE) << 32);
                 let done = if self.0.lying {
                     self.0.junk.get() & (u64::from(TRANSMIT_STATUS_DESCRIPTOR_DONE) << 32)
@@ -115,7 +115,7 @@ unsafe impl DirectMemoryAccessRegion for Region<'_> {
         if let Some((index, true)) = slot
             && offset % 16 == 8
         {
-            self.0.second_words[usize::from(index)].set(value);
+            self.0.command_words[usize::from(index)].set(value);
         }
     }
 
@@ -179,7 +179,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let device = Device {
-        second_words: core::array::from_fn(|_| Cell::new(0)),
+        command_words: core::array::from_fn(|_| Cell::new(0)),
         tail: Cell::new(0),
         completed: Cell::new(0),
         junk: Cell::new(0),
@@ -222,7 +222,7 @@ fuzz_target!(|data: &[u8]| {
                         assert_eq!(device.tail.get(), next_slot);
                         let slot = (next_slot + ENTRIES - 1) % ENTRIES;
                         assert_eq!(
-                            device.second_words[usize::from(slot)].get(),
+                            device.command_words[usize::from(slot)].get(),
                             transmit_descriptor_command_word(length as u16)
                         );
                         if !device.lying {

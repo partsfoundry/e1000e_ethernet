@@ -12,10 +12,12 @@ returns the region. It is not part of CI: a person runs it by hand.
 
 ## What it needs
 
-- The target: `rustup target add x86_64-unknown-none`.
-- `qemu-system-x86_64` with the user-mode network. QEMU reads the PVH (para-virtualized hardware)
-  entry note from version 4.0 on; the output below is from QEMU 11.1.
-- Optionally `tcpdump`, to read the capture.
+- A Rust toolchain and the target: `rustup target add x86_64-unknown-none`, plus a C compiler and
+  linker (`sudo apt-get install build-essential` on Ubuntu and Debian).
+- `qemu-system-x86_64` with the user-mode network, and `tcpdump` to read the capture. On Ubuntu
+  and Debian, `sudo apt-get install qemu-system-x86 tcpdump` installs both. QEMU reads the PVH
+  (para-virtualized hardware) entry note from version 4.0 on; the output below is from QEMU 11.1,
+  and QEMU 8.2.2 also passes.
 
 ## Running it
 
@@ -109,7 +111,8 @@ data plane owns the `Tails` implementation, and the program switches it between 
 Six runs with the Kernel Virtual Machine (KVM) and seven with QEMU's Tiny Code Generator
 (TCG) instead printed medians in these ranges, in time-stamp counter ticks at 2.1 gigahertz. The
 runs used QEMU 10.2.1 on a 2.1 gigahertz Intel Xeon Platinum 8160 host and a 16-descriptor receive
-ring (bursts of 15).
+ring (bursts of 15). The current receive ring has 64 descriptors, so the commands above do not
+reproduce this table.
 
 | | with KVM (`-accel kvm -cpu host`) | with TCG |
 |---|---|---|

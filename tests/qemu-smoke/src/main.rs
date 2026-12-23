@@ -324,8 +324,8 @@ fn bring_up(function: PciFunction, registers: &Registers) -> [u8; 6] {
     );
     say!("step 4: driver load set\n");
     let control = registers.read(DEVICE_CONTROL_REGISTER);
-    let link_bits =
-        e1000e_ethernet::DEVICE_CONTROL_SET_LINK_UP | e1000e_ethernet::DEVICE_CONTROL_AUTO_SPEED_DETECTION_ENABLE;
+    let link_bits = e1000e_ethernet::DEVICE_CONTROL_SET_LINK_UP
+        | e1000e_ethernet::DEVICE_CONTROL_AUTO_SPEED_DETECTION_ENABLE;
     registers.write(DEVICE_CONTROL_REGISTER, control | link_bits);
     let link_up = |value: u32| value & e1000e_ethernet::DEVICE_STATUS_LINK_UP != 0;
     wait_for(

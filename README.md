@@ -8,16 +8,41 @@
 The logic of a driver for Intel's e1000e network controllers, the 82574L that QEMU's `-device
 e1000e` presents and the Sunrise Point I219, with no register access of its own. It holds the
 register offsets and bits, the descriptor formats and the direct memory access (DMA) region's
-layout. It also holds the whole receive and transmit ring logic behind two small traits
-(`DirectMemoryAccessRegion` and `Tails`), and the I219 bring-up sequences ported from FreeBSD's
-Intel shared code and its `if_em.c` driver. You supply the volatile register accesses and the DMA
-memory; everything computed from them is here, `no_std`, and tested on the host against a simulated
-device.
+layout. It also holds the whole receive and transmit ring logic behind three small traits
+(`DirectMemoryAccessRegion`, `Tails` and `Hardware`), and the I219 bring-up sequences ported from
+FreeBSD's Intel shared code and its `if_em.c` driver. You supply the volatile register accesses and
+the DMA memory; everything computed from them is here, `no_std`, and tested on the host against a
+simulated device.
 
 ## Getting started
 
-`cargo build` and `cargo test` need no setup beyond a Rust toolchain at the minimum version below.
-The Kani proofs under "What is proven" are the only part that needs extra tools.
+Install a Rust toolchain at or above the minimum version below, for example from
+[rustup](https://rustup.rs): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.88`.
+
+`cargo build` needs only that toolchain. `cargo test` also needs a C compiler and linker, which
+the `cc` program provides; on Ubuntu and Debian, `sudo apt-get install build-essential` installs
+them. The Kani proofs under "What is proven" are the only part that needs extra tools.
+
+The crate also builds for a bare-metal target with no operating system:
+
+```sh
+rustup target add aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
+cargo build --lib --target x86_64-unknown-none
+```
+
+The crate is not on crates.io: `Cargo.toml` sets `publish = false`, and `docs.rs/e1000e_ethernet`
+does not exist yet. To use it from another project, add it by Git at a release tag or commit, and
+add the two dependencies at the exact revisions `Cargo.toml` names, because the crate does not
+re-export their types:
+
+```toml
+[dependencies]
+e1000e_ethernet = { git = "https://github.com/partsfoundry/e1000e_ethernet", rev = "8a5c4ca15565cc78406a9d38abe990304dbffeab" }
+memory_address_kinds = { git = "https://github.com/partsfoundry/memory_address_kinds", rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d" }
+ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", rev = "d608c86cd4e83bc9c24069e0b15bbb4b4295e133" }
+```
+
+The API documentation builds from the checkout with `cargo doc --no-deps --open`.
 
 ## EXAMPLES
 
@@ -98,15 +123,20 @@ The proofs need Kani, which `rustup` does not install. Run `cargo install --lock
 kani-verifier --version 0.68.0`, then `cargo kani setup`. The setup step downloads a model
 checker, so it needs network access. CI uses version 0.68.0, and another version may verify
 differently. Setup also downloads the Kani release's pinned nightly Rust toolchain and a C Bounded
-Model Checker (CBMC) bundle. A full `cargo kani` run takes about nine minutes on a desktop machine. It prints an
-unstable-feature warning and an "unsupported constructs" note about code the proofs never reach, and
-it still succeeds.
+Model Checker (CBMC) bundle. A full `cargo kani` run takes about 31 minutes on a shared 2.10
+gigahertz Xeon Platinum 8160 server with 80 logical processors; a desktop machine may take less.
+Two harnesses take most of that time:
+`ring_proofs::the_transmit_ring_never_writes_what_the_device_holds` takes about 22 minutes, and
+`receive_proofs::a_receive_reads_only_its_own_slot_and_no_more_than_the_caller_has_room_for` takes
+about 7 minutes. Kani prints an unstable-feature warning and an "unsupported constructs" note about
+code the proofs never reach, and it still succeeds.
 
 Rerun them with `cargo kani`, or one of them with `cargo kani --harness <name>`. Each harness has
 a falsification record at `falsifications/<module.path>.<harness>.patch`. Applying it with
 `patch -p1 < <file>` from the crate root makes that harness fail at its own assertion, which shows
 the proof checks something; the patch header names the assertion. `patch -R -p1 < <file>` takes it
-out again.
+out again. Replaying the transmit ring patch takes about 20 minutes and the receive patch about
+4 minutes; the other eight take seconds.
 
 The simulated device tests the non-volatile memory (NVM) reads, the reset, the ultra-low-power (ULP)
 and PHY workaround sequences, and transmit descriptor status. No model checker covers them.
@@ -163,22 +193,24 @@ then was 46cf612d (2026-08-30). The author copied the notice of `if_em.c` and `i
 - The crate claims only the 82574L and the Sunrise Point I219 ids (`is_supported_device`). Later platform
   controller hub (PCH) generations need workarounds this crate does not carry.
 - The I219's link-up half (`platform_controller_hub::link::check_for_copper_link`) has run on
-  one I219 at three speeds: the Sunrise Point `8086:15e3` (PHY id `0x015400a0`) on the machine
-  xenon. At 1000 Mbit/s, at commit `e203164` on 2026-11-28 (UTC), four checks before link reported
-  a latency tolerance of zero. At link up the check raised the pointer gap from 8, reported
-  `0x08b9` (about 189 us) with a 3 KiB high-water mark, and returned `Up` at 1000 Mbit/s full
-  duplex. It noted no clock gate, `HV_PM_CTRL` or Energy Efficient Ethernet failure, and frames
-  then passed with no cyclic redundancy check (CRC) errors and none missed. At 100 and 10 Mbit/s,
+  one I219 at three speeds: the Sunrise Point `8086:15e3` (PHY id `0x015400a0`) on a test
+  machine. At 1000 Mbit/s, at commit `e203164` on 2026-11-28 (UTC), four calls of the link check
+  before the link came up reported a latency tolerance of zero. At link up the check raised the
+  PHY's pointer gap from 8, reported `0x08b9` (about 189 us) with a 3 KiB high-water mark, and
+  returned `Up` at 1000 Mbit/s full duplex. It noted no clock gate, `HV_PM_CTRL` (the PHY's Power
+  Management Control register) or Energy Efficient Ethernet failure, and frames then passed with
+  no cyclic redundancy check (CRC) errors and none missed. At 100 and 10 Mbit/s,
   at commit `f3c619f` on 2026-11-28 (UTC), each boot advertised only the speed under test, at both
   duplexes, with autonegotiation on. The check returned `Up` at that speed, full duplex, after
   reporting `0x0c3a` with a 3 KiB high-water mark at 100 Mbit/s and `0x1003` with 23 KiB at
   10 Mbit/s, and frames then passed with no CRC errors and none missed. The maintainers keep the
-  console logs. Only the simulator checks half duplex and other I219 parts, and no run has
-  measured what K1 or the K0s timer does to receive latency. It does not configure flow control
-  and never turns Energy Efficient Ethernet on.
-- One I219 has run the crate with a cable: a Sunrise Point I219 (`8086:15e3`) on the machine
-  xenon, cabled to a gigabit switch, at commit `a583ffe` on 2026-11-28 (UTC). The three passes
-  returned, and `Hardware::note` received `ManagementEngineUltraLowPowerExit`,
+  console logs and do not publish them; the results here are their report. Only the simulator
+  checks half duplex and other I219 parts, and no run has measured what K1 or the K0s timer does to
+  receive latency. It does not configure flow control and never turns Energy Efficient Ethernet on.
+- One I219 has run the crate with a cable: a Sunrise Point I219 (`8086:15e3`) on a test machine,
+  cabled to a gigabit switch, at commit `a583ffe` on 2026-11-28 (UTC). The three bring-up passes
+  in [docs/bring-up.md](docs/bring-up.md) returned, and `Hardware::note` received
+  `ManagementEngineUltraLowPowerExit`,
   `PhysicalLayerDeviceReached` and `LocalAreaNetworkConnectedDeviceConfigured`, in that order.
   `DEVICE_STATUS_LINK_UP` rose with the PHY's link, at 1000 Mbit/s full duplex, without the link-up
   half. Frames passed on receive and on transmit: the controller counted 71846 good frames received
@@ -187,11 +219,21 @@ then was 46cf612d (2026-08-30). The author copied the notice of `if_em.c` and `i
 - Legacy descriptors on the I219 are an assumption from the 8254x lineage.
 - CI does not run the three fuzz targets in `fuzz/`. A crash input would be public before its fix, so the weekly run
   fuzzes only crates that ship no `unsafe`, and `DirectMemoryAccessRegion` is an `unsafe trait` here. Run
-  each by hand: `cargo +nightly fuzz run <target>`, with the names from `cargo fuzz list`.
+  each by hand. Install the nightly toolchain and `cargo-fuzz` first:
+  `rustup toolchain install nightly --profile minimal` and `cargo +nightly install --locked cargo-fuzz`.
+  `cargo +nightly fuzz list` names the targets, and
+  `cargo +nightly fuzz run <target> -- -max_total_time=60` bounds a run to a minute.
 
 ## Minimum Rust version
 
 Rust 1.88.
+
+Check a toolchain of that version:
+
+```sh
+rustup toolchain install 1.88 --profile minimal
+cargo +1.88 test
+```
 
 ## License
 

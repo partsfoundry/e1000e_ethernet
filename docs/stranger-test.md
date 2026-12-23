@@ -1,36 +1,54 @@
 # The stranger cadence
 
 The release's whole claim is that a stranger, given this repository and nothing else, can build
-the crate and run its proofs from the README alone. A real agent runs that check on a
-cadence, and the weekly `stranger cadence` job fails when the
-last run is past 28 days.
+the crate and run its proofs from the README alone. An agent with no prior knowledge of the project
+runs that check on a cadence, and the weekly `stranger cadence` job fails when the last run is past
+28 days.
 
 What a run is:
 
-1. Clone the repository fresh.
+1. Start from nothing: a fresh agent with no memory, instructions or other context about the project,
+   on a clean stock Ubuntu host, cloning the repository from GitHub. It reads only what a stranger
+   finds: this repository, the pages it links to, its public issues, crates.io and docs.rs.
 2. Follow the README and nothing else: build, test, and run the proofs.
+   The README must name the build and test commands (with any feature a test target needs), the
+   bare-metal build with `rustup target add`, the Kani install before the first `cargo kani`, how
+   long the proofs take and how to run one harness, what a passing run prints that looks alarming,
+   how to run and revert one falsification patch, and how to check the minimum Rust version.
+   Each one it lacks is a finding.
 3. Note every place the README lied, omitted, or assumed. Those are findings against the README,
    not against the stranger.
-4. Record the date on the `Last run:` line at the end, and keep the findings still open above it.
+4. Commit the agent's report unchanged as `docs/stranger-test-runs/YYYY-MM-DD.md`, record its date
+   on the line below, and add a paragraph after that line that begins `Result of that run:`, states
+   the outcome in a sentence and links the report. Each finding becomes an issue only when it
+   gives a wrong result, is a security matter or blocks other work, and otherwise goes on the
+   repository's cleanup issue, the one open issue titled `Cleanup: small findings` (open it if
+   there is none). Report a vulnerability privately, as `SECURITY.md` says, never in a public
+   issue; when the report describes one, record the date now, and commit and link the report only
+   after the release that fixes it. Link each public issue from that paragraph. The report sits in
+   its own folder because the prose gates read `docs/*.md` only, and the standalone vocabulary and
+   spelling checks skip `docs/stranger-test-runs/`; a report kept unchanged is not written to pass
+   them.
 
-## Open findings
+Last run: 2026-12-23
 
-- The README did not say that the full `cargo kani` run takes about nine minutes. It did not say
-  that setup downloads a pinned nightly toolchain as well as the model checker. It did not say that
-  Kani prints an unstable-feature warning and an unsupported-constructs note on a run that
-  succeeds. The README's proofs section now says all three.
-- The ring paragraph is prose with no code beside it; the example and `docs/bring-up.md` carry the
-  detail, and the cold runner found both from the README. The runner did not open `docs/bring-up.md`
-  or `docs/qemu.md`, so a cold reader has not yet checked those two.
-- The runner did not replay a falsification patch or the QEMU smoke test.
-
-## Cold run on 2026-11-11
-
-A fresh agent with no source context took only the repository URL and the steps above, and
-started from a clean clone of `ef01cef` (`0.1.0-pre.1`). It ran the Kani install into an empty tool
-home: `cargo install --locked kani-verifier --version 0.68.0` and `cargo kani setup` both passed.
-`cargo build` (0.5 s), `cargo test` (76 unit tests and 2 doctests), `cargo run --example host_ring`
-and `cargo kani` (all six harnesses, about 551 s) all passed from the README alone. This run closes
-the previous run's findings about the Kani install path and the missing ring example.
-
-Last run: 2026-11-11
+Result of that run: the stranger built the crate, passed the tests and the example, verified all
+10 Kani harnesses, applied and reverted all 10 falsification patches, passed the QEMU smoke test
+and ran the three fuzz targets without a crash, but the README needed a C linker for `cargo test`,
+stated a proof time about three times too low, and gave no step for depending on the unpublished
+crate or installing the tools. The report is
+[docs/stranger-test-runs/2026-12-23.md](stranger-test-runs/2026-12-23.md). Findings with their own
+issues are [#97](https://github.com/partsfoundry/e1000e_ethernet/issues/97) (finding 1, the C
+toolchain), [#98](https://github.com/partsfoundry/e1000e_ethernet/issues/98) (finding 2, the proof
+time), [#99](https://github.com/partsfoundry/e1000e_ethernet/issues/99) (finding 3, the
+unpublished dependency), [#100](https://github.com/partsfoundry/e1000e_ethernet/issues/100)
+(finding 4, the dependency revisions), [#101](https://github.com/partsfoundry/e1000e_ethernet/issues/101)
+(finding 5, reading the API documentation),
+[#102](https://github.com/partsfoundry/e1000e_ethernet/issues/102) (finding 7, installing Rust),
+[#103](https://github.com/partsfoundry/e1000e_ethernet/issues/103) (finding 8, the fuzz
+instructions) and [#104](https://github.com/partsfoundry/e1000e_ethernet/issues/104) (finding 9,
+the QEMU packages). The remaining small findings sit on
+[Cleanup: small findings](https://github.com/partsfoundry/e1000e_ethernet/issues/105): the
+`Cargo.toml` documentation address, the `Tails` speedup figures, `SECURITY.md`'s release line and
+`CONTRIBUTING.md`'s missing gate command. This pull request fixes findings 1 to 5 and 7 to 11 and
+adds what they name.

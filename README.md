@@ -23,6 +23,13 @@ Install a Rust toolchain at or above the minimum version below, for example from
 the `cc` program provides; on Ubuntu and Debian, `sudo apt-get install build-essential` installs
 them. The Kani proofs under "What is proven" are the only part that needs extra tools.
 
+The crate also builds for a bare-metal target with no operating system:
+
+```sh
+rustup target add aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
+cargo build --lib --target x86_64-unknown-none
+```
+
 The crate is not on crates.io: `Cargo.toml` sets `publish = false`, and `docs.rs/e1000e_ethernet`
 does not exist yet. To use it from another project, add it by Git at a release tag or commit, and
 add the two dependencies at the exact revisions `Cargo.toml` names, because the crate does not
@@ -198,9 +205,8 @@ then was 46cf612d (2026-08-30). The author copied the notice of `if_em.c` and `i
   reporting `0x0c3a` with a 3 KiB high-water mark at 100 Mbit/s and `0x1003` with 23 KiB at
   10 Mbit/s, and frames then passed with no CRC errors and none missed. The maintainers keep the
   console logs and do not publish them; the results here are their report. Only the simulator
-  checks half duplex and other I219 parts, and no run has measured what the K1 clock request or the
-  K0s minimum-time setting does to receive latency. It does not configure flow control and never
-  turns Energy Efficient Ethernet on.
+  checks half duplex and other I219 parts, and no run has measured what K1 or the K0s timer does to
+  receive latency. It does not configure flow control and never turns Energy Efficient Ethernet on.
 - One I219 has run the crate with a cable: a Sunrise Point I219 (`8086:15e3`) on a test machine,
   cabled to a gigabit switch, at commit `a583ffe` on 2026-11-28 (UTC). The three bring-up passes
   in [docs/bring-up.md](docs/bring-up.md) returned, and `Hardware::note` received
@@ -221,6 +227,13 @@ then was 46cf612d (2026-08-30). The author copied the notice of `if_em.c` and `i
 ## Minimum Rust version
 
 Rust 1.88.
+
+Check a toolchain of that version:
+
+```sh
+rustup toolchain install 1.88 --profile minimal
+cargo +1.88 test
+```
 
 ## License
 

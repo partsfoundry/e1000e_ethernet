@@ -50,5 +50,5 @@ instructions) and [#104](https://github.com/partsfoundry/e1000e_ethernet/issues/
 the QEMU packages). The remaining small findings sit on
 [Cleanup: small findings](https://github.com/partsfoundry/e1000e_ethernet/issues/105): the
 `Cargo.toml` documentation address, the `Tails` speedup figures, `SECURITY.md`'s release line and
-`CONTRIBUTING.md`'s missing gate command. This pull request fixes findings 1 to 5 and 7 to 11 and
-adds what they name.
+`CONTRIBUTING.md`'s missing gate command. The README and `docs/qemu.md` now answer findings 1 to
+4 and 7 to 11, and the README part of finding 5.

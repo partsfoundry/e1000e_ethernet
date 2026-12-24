@@ -32,8 +32,8 @@ cargo build --lib --target x86_64-unknown-none
 
 The crate is not on crates.io: `Cargo.toml` sets `publish = false`, and `docs.rs/e1000e_ethernet`
 does not exist yet. To use it from another project, add it by Git at a release tag or commit, and
-add the two dependencies at the exact revisions `Cargo.toml` names, because the crate does not
-re-export their types:
+add the two dependencies its interface uses, at the exact revisions `Cargo.toml` names, because the
+crate does not re-export their types:
 
 ```toml
 [dependencies]

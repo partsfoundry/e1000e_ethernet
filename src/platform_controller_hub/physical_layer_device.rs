@@ -49,6 +49,10 @@
 //! POSSIBILITY OF SUCH DAMAGE.
 //! ```
 
+use ethernet_physical_layer_device::{
+    PHYSICAL_LAYER_DEVICE_ID_1_REGISTER, PHYSICAL_LAYER_DEVICE_ID_2_REGISTER,
+};
+
 use super::Hardware;
 
 /// Why a PHY access failed. FreeBSD collapses these into `-E1000_ERR_PHY`; they are kept apart
@@ -160,38 +164,12 @@ pub const fn paged_offset(page: u32, register: u32) -> u32 {
         | (register & MAXIMUM_PHYSICAL_LAYER_DEVICE_REGISTER_NUMBER)
 }
 
-/// The PHY's registers this crate addresses, from FreeBSD's `e1000_defines.h`, `e1000_phy.h` and
-/// `e1000_ich8lan.h`.
+/// The PHY's vendor registers this crate addresses, from FreeBSD's `e1000_phy.h` and
+/// `e1000_ich8lan.h`. The registers this crate uses that clause 22 of the Institute of Electrical
+/// and Electronics Engineers (IEEE) standard 802.3 defines are in `ethernet_physical_layer_device`;
+/// `u32::from(register.get())` is the offset [`read()`] takes for one of them.
 pub mod registers {
     use super::paged_offset;
-    /// **Control Register** (OpenBSD's `PHY_CTRL`, `sys/dev/pci/if_em_hw.h`; FreeBSD's
-    /// `PHY_CONTROL`, `e1000_defines.h`). Media independent interface (MII) register 0.
-    #[doc(alias = "control register")]
-    #[doc(alias = "PHY_CTRL")]
-    #[doc(alias = "PHY_CONTROL")]
-    pub const PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER: u32 = 0x00;
-    /// **Status Register** (`PHY_STATUS`, FreeBSD's `e1000_defines.h`). Media independent interface
-    /// (MII) register 1. Its link bit latches low, so it is read twice.
-    #[doc(alias = "status register")]
-    #[doc(alias = "PHY_STATUS")]
-    pub(crate) const PHYSICAL_LAYER_DEVICE_STATUS_REGISTER: u32 = 0x01;
-    /// **PHY Identifier, Word 1** (`PHY_ID1`, FreeBSD's `e1000_defines.h`). The high word.
-    #[doc(alias = "physical layer device identifier, word 1")]
-    #[doc(alias = "PHY_ID1")]
-    pub(crate) const PHYSICAL_LAYER_DEVICE_ID_WORD_1_REGISTER: u32 = 0x02;
-    /// **PHY Identifier, Word 2** (`PHY_ID2`, FreeBSD's `e1000_defines.h`). The low word and the
-    /// revision.
-    #[doc(alias = "physical layer device identifier, word 2")]
-    #[doc(alias = "PHY_ID2")]
-    pub(crate) const PHYSICAL_LAYER_DEVICE_ID_WORD_2_REGISTER: u32 = 0x03;
-    /// **Autonegotiation Advertisement** (`PHY_AUTONEG_ADV`, FreeBSD's `e1000_defines.h`).
-    #[doc(alias = "autonegotiation advertisement")]
-    #[doc(alias = "PHY_AUTONEG_ADV")]
-    pub(crate) const PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER: u32 = 0x04;
-    /// **1000BASE-T Control** (`PHY_1000T_CTRL`, FreeBSD's `e1000_defines.h`).
-    #[doc(alias = "1000base-t control")]
-    #[doc(alias = "PHY_1000T_CTRL")]
-    pub(crate) const PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER: u32 = 0x09;
     /// **82577 Configuration** (`I82577_CFG_REG`, FreeBSD's `e1000_phy.h`).
     #[doc(alias = "82577 configuration")]
     #[doc(alias = "I82577_CFG_REG")]
@@ -601,12 +579,12 @@ pub fn read_id_at_device_number(
     let high = read_management_data_io(
         hardware,
         physical_layer_device_number,
-        registers::PHYSICAL_LAYER_DEVICE_ID_WORD_1_REGISTER,
+        u32::from(PHYSICAL_LAYER_DEVICE_ID_1_REGISTER.get()),
     )?;
     let low = read_management_data_io(
         hardware,
         physical_layer_device_number,
-        registers::PHYSICAL_LAYER_DEVICE_ID_WORD_2_REGISTER,
+        u32::from(PHYSICAL_LAYER_DEVICE_ID_2_REGISTER.get()),
     )?;
     Ok((u32::from(high) << 16 | u32::from(low)) & PHYSICAL_LAYER_DEVICE_REVISION_MASK)
 }

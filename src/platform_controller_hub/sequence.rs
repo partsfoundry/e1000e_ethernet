@@ -54,6 +54,12 @@
 //! POSSIBILITY OF SUCH DAMAGE.
 //! ```
 
+use ethernet_physical_layer_device::{
+    AUTONEGOTIATION_ADVERTISEMENT_REGISTER, AutonegotiationAdvertisement,
+    BASIC_MODE_CONTROL_REGISTER, BasicModeControl, CONTROL_1000BASE_T_REGISTER, Control1000BaseT,
+    PHYSICAL_LAYER_DEVICE_ID_1_REGISTER, PHYSICAL_LAYER_DEVICE_ID_2_REGISTER,
+};
+
 use super::physical_layer_device::{self, SoftwareFlag};
 use super::{
     Hardware, delay_milliseconds, flush_writes, non_volatile_memory, registers, reset,
@@ -325,27 +331,6 @@ const I82577_CONFIGURATION_ASSERT_CRS_ON_TRANSMIT: u16 = 1 << 15;
 const I82577_CFG_ENABLE_DOWNSHIFT: u16 = 3 << 10;
 const I82577_PHYSICAL_LAYER_DEVICE_CTRL2_MDIX_CONFIGURATION_MASK: u16 = 0x0600;
 const I82577_PHYSICAL_LAYER_DEVICE_CTRL2_AUTO_MDI_MDIX: u16 = 0x0400;
-const MII_CR_AUTO_NEG_EN: u16 = 0x1000;
-const MII_CR_RESTART_AUTO_NEG: u16 = 0x0200;
-const NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY: u16 = 0x0020;
-const NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY: u16 = 0x0040;
-const NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY: u16 = 0x0080;
-const NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY: u16 = 0x0100;
-const NWAY_AR_PAUSE: u16 = 0x0400;
-const NWAY_AR_ASYMMETRIC_PAUSE_DIRECTION: u16 = 0x0800;
-const CR_1000_MEGABITS_HALF_DUPLEX_CAPABILITY: u16 = 0x0100;
-const CR_1000_MEGABITS_FULL_DUPLEX_CAPABILITY: u16 = 0x0200;
-/// Both duplex bits of the 1000BASE-T control register, which [`setup_copper_link`] clears before
-/// it sets the advertised one.
-const CR_1000_MEGABITS_CAPABILITIES: u16 =
-    CR_1000_MEGABITS_HALF_DUPLEX_CAPABILITY | CR_1000_MEGABITS_FULL_DUPLEX_CAPABILITY;
-/// The four 10 and 100 Mbit/s bits of the advertisement register, FreeBSD's
-/// `NWAY_AR_10T_HD_CAPS` to `NWAY_AR_100TX_FD_CAPS`, which `e1000_phy_setup_autoneg` clears before
-/// it sets the advertised ones.
-const NWAY_AR_SPEED_CAPABILITIES: u16 = NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY
-    | NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY
-    | NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY
-    | NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY;
 
 /// **Which speeds [`setup_copper_link`] advertises to the link partner**, FreeBSD's
 /// `phy.autoneg_advertised`. Autonegotiation stays on at every choice, so the partner settles on
@@ -368,25 +353,32 @@ pub enum AdvertisedSpeeds {
 }
 
 impl AdvertisedSpeeds {
-    /// The advertisement register's speed bits, and the 1000BASE-T control register's
-    /// gigabit bits.
-    const fn capabilities(self) -> (u16, u16) {
-        match self {
-            AdvertisedSpeeds::All => (
-                NWAY_AR_SPEED_CAPABILITIES,
-                CR_1000_MEGABITS_FULL_DUPLEX_CAPABILITY,
-            ),
-            AdvertisedSpeeds::HundredMegabitsPerSecondOnly => (
-                NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY
-                    | NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY,
-                0,
-            ),
-            AdvertisedSpeeds::TenMegabitsPerSecondOnly => (
-                NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY
-                    | NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY,
-                0,
-            ),
-        }
+    /// The advertisement register `found` with the 10 and 100 Mbit/s bits this choice offers, the
+    /// others clear, and both pause bits clear.
+    const fn autonegotiation_advertisement(
+        self,
+        found: AutonegotiationAdvertisement,
+    ) -> AutonegotiationAdvertisement {
+        let (ten, hundred) = match self {
+            AdvertisedSpeeds::All => (true, true),
+            AdvertisedSpeeds::HundredMegabitsPerSecondOnly => (false, true),
+            AdvertisedSpeeds::TenMegabitsPerSecondOnly => (true, false),
+        };
+        found
+            .with_10base_t_half_duplex(ten)
+            .with_10base_t_full_duplex(ten)
+            .with_100base_tx_half_duplex(hundred)
+            .with_100base_tx_full_duplex(hundred)
+            .with_pause(false)
+            .with_asymmetric_pause(false)
+    }
+
+    /// The 1000BASE-T control register `found` with full duplex offered at
+    /// [`AdvertisedSpeeds::All`] alone, and half duplex never.
+    const fn control_1000base_t(self, found: Control1000BaseT) -> Control1000BaseT {
+        found
+            .with_1000base_t_half_duplex(false)
+            .with_1000base_t_full_duplex(matches!(self, AdvertisedSpeeds::All))
     }
 }
 
@@ -637,7 +629,7 @@ pub(super) fn is_accessible(
         last = physical_layer_device::read(
             hardware,
             flag,
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_ID_WORD_1_REGISTER,
+            u32::from(PHYSICAL_LAYER_DEVICE_ID_1_REGISTER.get()),
         );
         let Ok(high) = last else { continue };
         if high == 0xffff {
@@ -646,7 +638,7 @@ pub(super) fn is_accessible(
         last = physical_layer_device::read(
             hardware,
             flag,
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_ID_WORD_2_REGISTER,
+            u32::from(PHYSICAL_LAYER_DEVICE_ID_2_REGISTER.get()),
         );
         let Ok(low) = last else { continue };
         if low == 0xffff {
@@ -1238,53 +1230,18 @@ pub fn initialize_hardware(
     Ok(())
 }
 
-// Every OR in setup_copper_link and AdvertisedSpeeds::capabilities that joins two constants joins
-// two that share no bit, and AUTO_MDI_MDIX, like each choice's capability bits, lands inside the
-// field its word just masked out, so each such OR-to-XOR swap composes identical words; the
-// compiler checks that here, so those OR-to-XOR swaps are equivalent mutants. The joins on a
-// register's own unmasked value (SLU into CTRL, the 82577 configuration bits) are killed by
-// initialize_hardware_writes_freebsds_values_over_bits_already_set and stay mutated.
+// Every OR in setup_copper_link that joins two constants joins two that share no bit, and
+// AUTO_MDI_MDIX lands inside the field its word just masked out, so each such OR-to-XOR swap
+// composes identical words; the compiler checks that here, so those OR-to-XOR swaps are equivalent
+// mutants. The joins on a register's own unmasked value (SLU into CTRL, the 82577 configuration
+// bits) are killed by initialize_hardware_writes_freebsds_values_over_bits_already_set and stay
+// mutated.
 #[allow(clippy::eq_op, clippy::assertions_on_constants)] // the lint folds the constant comparison; it is the argument
 const _: () = assert!(
     CTRL_FRCSPD & CTRL_FRCDPX == 0
         && I82577_CONFIGURATION_ASSERT_CRS_ON_TRANSMIT & I82577_CFG_ENABLE_DOWNSHIFT == 0
         && I82577_PHYSICAL_LAYER_DEVICE_CTRL2_AUTO_MDI_MDIX
             & !I82577_PHYSICAL_LAYER_DEVICE_CTRL2_MDIX_CONFIGURATION_MASK
-            == 0
-        && NWAY_AR_ASYMMETRIC_PAUSE_DIRECTION & NWAY_AR_PAUSE == 0
-        && NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY & NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY
-            == 0
-        && NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY & NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY
-            == 0
-        && NWAY_AR_10_MEGABITS_HALF_DUPLEX_CAPABILITY & NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY
-            == 0
-        && NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY & NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY
-            == 0
-        && NWAY_AR_10_MEGABITS_FULL_DUPLEX_CAPABILITY & NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY
-            == 0
-        && NWAY_AR_100_MEGABITS_HALF_DUPLEX_CAPABILITY
-            & NWAY_AR_100_MEGABITS_FULL_DUPLEX_CAPABILITY
-            == 0
-        && MII_CR_AUTO_NEG_EN & MII_CR_RESTART_AUTO_NEG == 0
-        && CR_1000_MEGABITS_HALF_DUPLEX_CAPABILITY & CR_1000_MEGABITS_FULL_DUPLEX_CAPABILITY == 0
-        && (NWAY_AR_ASYMMETRIC_PAUSE_DIRECTION | NWAY_AR_PAUSE) & NWAY_AR_SPEED_CAPABILITIES == 0
-        && AdvertisedSpeeds::All.capabilities().0 & !NWAY_AR_SPEED_CAPABILITIES == 0
-        && AdvertisedSpeeds::All.capabilities().1 & !CR_1000_MEGABITS_CAPABILITIES == 0
-        && AdvertisedSpeeds::HundredMegabitsPerSecondOnly
-            .capabilities()
-            .0
-            & !NWAY_AR_SPEED_CAPABILITIES
-            == 0
-        && AdvertisedSpeeds::HundredMegabitsPerSecondOnly
-            .capabilities()
-            .1
-            & !CR_1000_MEGABITS_CAPABILITIES
-            == 0
-        && AdvertisedSpeeds::TenMegabitsPerSecondOnly.capabilities().0
-            & !NWAY_AR_SPEED_CAPABILITIES
-            == 0
-        && AdvertisedSpeeds::TenMegabitsPerSecondOnly.capabilities().1
-            & !CR_1000_MEGABITS_CAPABILITIES
             == 0
 );
 
@@ -1308,7 +1265,6 @@ pub fn setup_copper_link(
     hardware: &mut impl Hardware,
     advertised: AdvertisedSpeeds,
 ) -> Result<(), Error> {
-    let (speeds, gigabit) = advertised.capabilities();
     let c = (hardware.read(mac::DEVICE_CONTROL_REGISTER) | crate::DEVICE_CONTROL_SET_LINK_UP)
         & !(CTRL_FRCSPD | CTRL_FRCDPX);
     hardware.write(mac::DEVICE_CONTROL_REGISTER, c);
@@ -1332,25 +1288,33 @@ pub fn setup_copper_link(
         physical_layer_device::update(
             hardware,
             &f,
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER,
+            u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get()),
             |v| {
-                (v & !(NWAY_AR_ASYMMETRIC_PAUSE_DIRECTION
-                    | NWAY_AR_PAUSE
-                    | NWAY_AR_SPEED_CAPABILITIES))
-                    | speeds
+                advertised
+                    .autonegotiation_advertisement(AutonegotiationAdvertisement::from_bits(v))
+                    .to_bits()
             },
         )?;
         physical_layer_device::update(
             hardware,
             &f,
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER,
-            |v| (v & !CR_1000_MEGABITS_CAPABILITIES) | gigabit,
+            u32::from(CONTROL_1000BASE_T_REGISTER.get()),
+            |v| {
+                advertised
+                    .control_1000base_t(Control1000BaseT::from_bits(v))
+                    .to_bits()
+            },
         )?;
         physical_layer_device::update(
             hardware,
             &f,
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER,
-            |v| v | MII_CR_AUTO_NEG_EN | MII_CR_RESTART_AUTO_NEG,
+            u32::from(BASIC_MODE_CONTROL_REGISTER.get()),
+            |v| {
+                BasicModeControl::from_bits(v)
+                    .with_autonegotiation(true)
+                    .with_autonegotiation_restart(true)
+                    .to_bits()
+            },
         )
     })();
     f.release(hardware);
@@ -1700,7 +1664,7 @@ mod tests {
     fn initialize_hardware_writes_freebsds_values_from_an_empty_device() {
         let mut s = SimulatedHardware::new(PhysicalLayerDeviceStartState::Healthy, true);
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER,
+            u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get()),
             0x0c01,
         );
         initialize_hardware(&mut s, AdvertisedSpeeds::All).unwrap();
@@ -1750,17 +1714,16 @@ mod tests {
             0x0400
         );
         assert_eq!(
-            s.physical_layer_device_registers[&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER],
+            s.physical_layer_device_registers
+                [&u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get())],
             0x01e1
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(CONTROL_1000BASE_T_REGISTER.get())],
             0x0200
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(BASIC_MODE_CONTROL_REGISTER.get())],
             0x1200
         );
     }
@@ -1794,17 +1757,13 @@ mod tests {
             0x0601,
         );
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER,
+            u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get()),
             0x0de1,
         );
-        s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER,
-            0x0300,
-        );
-        s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER,
-            0x1200,
-        );
+        s.physical_layer_device_registers
+            .insert(u32::from(CONTROL_1000BASE_T_REGISTER.get()), 0x0300);
+        s.physical_layer_device_registers
+            .insert(u32::from(BASIC_MODE_CONTROL_REGISTER.get()), 0x1200);
         initialize_hardware(&mut s, AdvertisedSpeeds::All).unwrap();
         assert_eq!(
             mac(&s, registers::TRANSMIT_ARBITRATION_COUNT_1_REGISTER),
@@ -1832,17 +1791,16 @@ mod tests {
             0x0401
         );
         assert_eq!(
-            s.physical_layer_device_registers[&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER],
+            s.physical_layer_device_registers
+                [&u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get())],
             0x01e1
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(CONTROL_1000BASE_T_REGISTER.get())],
             0x0200
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(BASIC_MODE_CONTROL_REGISTER.get())],
             0x1200
         );
     }

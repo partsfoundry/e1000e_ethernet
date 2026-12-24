@@ -8,8 +8,8 @@
 # `const _: () = assert!` beside the code checks that wherever both are constants. A line that
 # leans on something the compiler cannot check says what.
 #
-# Census of the last full run: 1108 mutants, of which 964 were caught, 50 did not build and 94
-# survived. Each of the 94 survivors falls under one line below.
+# Census of the last full run: 1074 mutants, of which 945 were caught, 46 did not build and 83
+# survived. Each of the 83 survivors falls under one line below.
 
 src/control_registers.rs: replace | with ^ in receive_control_register_value # RCTL's broadcast and strip-CRC bits share no bit (asserted beside it)
 src/control_registers.rs: replace | with ^ in transmit_control_register_value (2 mutants) # TCTL's pad, collision threshold and distance fields share no bit (asserted beside it)
@@ -43,13 +43,12 @@ src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in paged_
 src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in read_management_data_io # the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
 src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in write_management_data_io (2 mutants) # the u16 data and the register (at most 31, checked above) at bit 16 share no bit (asserted beside it); the register (at most 31, checked above) at bit 16 and the device number at bit 21 share no bit (asserted beside it)
 src/platform_controller_hub/physical_layer_device.rs: replace | with ^ in read_id_at_device_number # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
-src/platform_controller_hub/sequence.rs: replace | with ^ (12 mutants) # the ULP configuration bits are distinct single bits (asserted beside them); the two frequency bits are bits 8 and 12 (asserted beside them); the two 1000BASE-T duplex bits share no bit (asserted beside them); the four 10 and 100 Mbit/s capability bits are distinct single bits (asserted beside them)
-src/platform_controller_hub/sequence.rs: replace | with ^ in AdvertisedSpeeds::capabilities (2 mutants) # the two 100 Mbit/s duplex bits share no bit (asserted beside them); the two 10 Mbit/s duplex bits share no bit (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ (8 mutants) # the ULP configuration bits are distinct single bits (asserted beside them); the two frequency bits are bits 8 and 12 (asserted beside them)
 src/platform_controller_hub/sequence.rs: replace | with ^ in is_accessible # the high identifier word at bit 16 and the low u16 share no bit (asserted beside it)
 src/platform_controller_hub/sequence.rs: replace | with ^ in toggle_lanphypc # the 50-millisecond value lands inside the counter field the word just masked out (asserted beside it)
 src/platform_controller_hub/sequence.rs: replace | with ^ in physical_layer_device_reset_generic # CTRL.PHY_RST is clear on every entry (each pulse writes CTRL back without it, and a global reset returns CTRL to its defaults), so setting it by | or by ^ writes the same word
 src/platform_controller_hub/sequence.rs: replace | with ^ in write_system_management_bus_address (3 mutants) # the strap address fits the address field the word just masked out (asserted beside it); the address field and the packet error checking bit share no bit (asserted beside it); the packet error checking and address valid bits share no bit (asserted beside it)
 src/platform_controller_hub/sequence.rs: replace | with ^ in oem_bits # the two OEM bits share no bit (asserted beside them)
 src/platform_controller_hub/sequence.rs: replace | with ^ in initialize_hardware (8 mutants) # bit 22 and CTRL_EXT_PHYPDEN share no bit (asserted beside them); TARC0 bits 23, 24, 26 and 27 are distinct single bits (asserted beside them); TARC1 bits 24, 26 and 30 are distinct single bits (asserted beside them); the two NFS disable bits share no bit (asserted beside them); FULL_TX_DESC_WB sets nothing outside the masked WTHRESH field except bit 24, which the next line sets again (asserted beside it)
-src/platform_controller_hub/sequence.rs: replace | with ^ in setup_copper_link (8 mutants) # CTRL_FRCSPD and CTRL_FRCDPX share no bit (asserted beside them); the two I82577 configuration bits share no bit (asserted beside them); AUTO_MDI_MDIX lands inside the MDIX field the word just masked out (asserted beside it); the two pause bits share no bit (asserted beside them); the pause bits and the speed bits share no bit (asserted beside them); every choice's speed bits land inside the field the word just masked out (asserted beside it); every choice's gigabit bits land inside the field the word just masked out (asserted beside it); the two MII control bits share no bit (asserted beside them)
+src/platform_controller_hub/sequence.rs: replace | with ^ in setup_copper_link (3 mutants) # CTRL_FRCSPD and CTRL_FRCDPX share no bit (asserted beside them); the two I82577 configuration bits share no bit (asserted beside them); AUTO_MDI_MDIX lands inside the MDIX field the word just masked out (asserted beside it)
 src/platform_controller_hub/sequence.rs: replace | with ^ in transmit_errata # MULTIQ_2_REQ lands inside the MULTIQ_3_REQ field the word just masked out (asserted beside it)

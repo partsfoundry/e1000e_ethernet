@@ -3,6 +3,16 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## 0.1.0-pre.9
+
+- Breaking: the physical layer device registers that clause 22 of the Institute of Electrical and
+  Electronics Engineers (IEEE) standard 802.3 defines come from `ethernet_physical_layer_device`,
+  which every Ethernet driver can share.
+  `physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER` leaves the interface. A
+  caller that names it uses `BASIC_MODE_CONTROL_REGISTER` from that crate and passes
+  `u32::from(BASIC_MODE_CONTROL_REGISTER.get())`, which is 0 as before. The driver writes the same
+  words to the same registers in the same order.
+
 ## 0.1.0-pre.8
 
 - Breaking: the link check reports the link every Ethernet driver reports, from

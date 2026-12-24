@@ -57,6 +57,7 @@
 //! ```
 
 use ethernet_link_state::{Duplex, Link, MegabitsPerSecond, Up};
+use ethernet_physical_layer_device::{BASIC_MODE_STATUS_REGISTER, BasicModeStatus};
 
 use super::physical_layer_device::{self, SoftwareFlag, registers as phy};
 use super::sequence::{BringUpObservation, Error};
@@ -72,8 +73,7 @@ const TRANSMIT_INTER_PACKET_GAP_TRANSMIT_MASK: u32 = 0x0000_03ff;
 const TRANSMIT_CONTROL_COLLISION_DISTANCE_MASK: u32 = 0x003f_f000;
 const COLLISION_DISTANCE: u32 = 63;
 const COLLISION_DISTANCE_SHIFT: u32 = 12;
-// The PHY (`e1000_defines.h`, `e1000_ich8lan.h`).
-const PHYSICAL_LAYER_DEVICE_STATUS_LINK: u16 = 0x0004;
+// The PHY (`e1000_ich8lan.h`, `e1000_ich8lan.c`).
 const I217_RECEIVE_CONFIGURATION: u16 = 0xb20c;
 const I217_ENERGY_EFFICIENT_ETHERNET_PHYSICAL_CODING_SUBLAYER_STATUS: u16 = 0x9401;
 const PHASE_LOCKED_LOOP_CLOCK_GATE_MASK: u16 = 0x07ff;
@@ -324,11 +324,11 @@ pub fn check_for_copper_link(
 /// read twice and the first read's result is dropped, as FreeBSD drops it.
 fn has_link(hardware: &mut impl Hardware) -> Result<bool, Error> {
     let f = SoftwareFlag::acquire(hardware)?;
-    let _ = physical_layer_device::read(hardware, &f, phy::PHYSICAL_LAYER_DEVICE_STATUS_REGISTER);
+    let _ = physical_layer_device::read(hardware, &f, u32::from(BASIC_MODE_STATUS_REGISTER.get()));
     let status =
-        physical_layer_device::read(hardware, &f, phy::PHYSICAL_LAYER_DEVICE_STATUS_REGISTER);
+        physical_layer_device::read(hardware, &f, u32::from(BASIC_MODE_STATUS_REGISTER.get()));
     f.release(hardware);
-    Ok(status? & PHYSICAL_LAYER_DEVICE_STATUS_LINK != 0)
+    Ok(BasicModeStatus::from_bits(status?).has_link_stayed_up_since_last_read())
 }
 
 /// FreeBSD's gap for 10 Mbit/s half duplex, where "some parts are excessively aggressive resulting

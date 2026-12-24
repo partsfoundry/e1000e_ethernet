@@ -11,6 +11,11 @@
 use std::collections::HashMap;
 use std::vec::Vec;
 
+use ethernet_physical_layer_device::{
+    BASIC_MODE_STATUS_REGISTER, PHYSICAL_LAYER_DEVICE_ID_1_REGISTER,
+    PHYSICAL_LAYER_DEVICE_ID_2_REGISTER,
+};
+
 use super::physical_layer_device::{self, management_data_interface_control};
 use super::sequence::BringUpObservation;
 use super::{Hardware, non_volatile_memory, registers};
@@ -150,11 +155,11 @@ impl SimulatedHardware {
         );
         s.mac.insert(registers::STRAP_REGISTER, STRAP_VALUE);
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_ID_WORD_1_REGISTER,
+            u32::from(PHYSICAL_LAYER_DEVICE_ID_1_REGISTER.get()),
             (PHYSICAL_LAYER_DEVICE_ID >> 16) as u16,
         );
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_ID_WORD_2_REGISTER,
+            u32::from(PHYSICAL_LAYER_DEVICE_ID_2_REGISTER.get()),
             PHYSICAL_LAYER_DEVICE_ID as u16 | 0x3,
         );
         // Bank 0 carries the valid signature (word 0x13, high byte 0b10xx_xxxx).
@@ -251,7 +256,7 @@ impl SimulatedHardware {
                     self.extended_reads.push(selected);
                     *self.extended.get(&selected).unwrap_or(&0)
                 }
-                Some(o) if o == physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_STATUS_REGISTER => {
+                Some(o) if o == u32::from(BASIC_MODE_STATUS_REGISTER.get()) => {
                     let link = self.link_up && !self.link_latched_low;
                     self.link_latched_low = false;
                     if link { 0x0004 } else { 0 }
@@ -456,6 +461,11 @@ impl Hardware for SimulatedHardware {
 
 #[cfg(test)]
 mod tests {
+    use ethernet_physical_layer_device::{
+        AUTONEGOTIATION_ADVERTISEMENT_REGISTER, BASIC_MODE_CONTROL_REGISTER,
+        CONTROL_1000BASE_T_REGISTER,
+    };
+
     use super::super::physical_layer_device::{
         Error as PhysicalLayerDeviceError, SoftwareFlag, paged_offset, plan_paged_access,
     };
@@ -490,9 +500,7 @@ mod tests {
             Some(0)
         );
         assert_eq!(
-            plan_paged_access(
-                physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_ID_WORD_1_REGISTER
-            ),
+            plan_paged_access(u32::from(PHYSICAL_LAYER_DEVICE_ID_1_REGISTER.get())),
             Ok(physical_layer_device::PagedAccessPlan {
                 select: None,
                 physical_layer_device_number: 2,
@@ -1006,26 +1014,23 @@ mod tests {
     fn the_copper_link_advertises_every_speed_without_pause_and_restarts_autonegotiation() {
         let mut s = SimulatedHardware::new(PhysicalLayerDeviceStartState::Healthy, true);
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER,
+            u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get()),
             0x0c01,
         );
-        s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER,
-            0x0100,
-        );
+        s.physical_layer_device_registers
+            .insert(u32::from(CONTROL_1000BASE_T_REGISTER.get()), 0x0100);
         sequence::initialize_hardware(&mut s, sequence::AdvertisedSpeeds::All).unwrap();
         assert_eq!(
-            s.physical_layer_device_registers[&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER],
+            s.physical_layer_device_registers
+                [&u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get())],
             0x0001 | 0x01e0
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(CONTROL_1000BASE_T_REGISTER.get())],
             0x0200
         );
         assert_eq!(
-            s.physical_layer_device_registers
-                [&physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER],
+            s.physical_layer_device_registers[&u32::from(BASIC_MODE_CONTROL_REGISTER.get())],
             0x1200
         );
         assert_ne!(
@@ -1044,20 +1049,18 @@ mod tests {
     fn advertisement_after(advertised: sequence::AdvertisedSpeeds) -> (u16, u16, u16) {
         let mut s = SimulatedHardware::new(PhysicalLayerDeviceStartState::Healthy, true);
         s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER,
+            u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get()),
             0x0de1,
         );
-        s.physical_layer_device_registers.insert(
-            physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER,
-            0x0300,
-        );
+        s.physical_layer_device_registers
+            .insert(u32::from(CONTROL_1000BASE_T_REGISTER.get()), 0x0300);
         sequence::initialize_hardware(&mut s, advertised).unwrap();
         assert!(is_software_flag_free(&s));
         let r = |offset| s.physical_layer_device_registers[&offset];
         (
-            r(physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_AUTONEGOTIATION_ADVERTISEMENT_REGISTER),
-            r(physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_1000BASE_T_CONTROL_REGISTER),
-            r(physical_layer_device::registers::PHYSICAL_LAYER_DEVICE_CONTROL_REGISTER),
+            r(u32::from(AUTONEGOTIATION_ADVERTISEMENT_REGISTER.get())),
+            r(u32::from(CONTROL_1000BASE_T_REGISTER.get())),
+            r(u32::from(BASIC_MODE_CONTROL_REGISTER.get())),
         )
     }
 

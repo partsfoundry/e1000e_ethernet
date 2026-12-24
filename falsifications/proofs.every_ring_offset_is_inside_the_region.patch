@@ -6,6 +6,8 @@ page and into the transmit ring.
 
 Expected to fail: the harness's first assertion, on any index of 256 or more.
 
+Region: 1 src/layout.rs receive_descriptor sha256:2638c040d24c8c75468773e181b84af364cdfcd8c5424df0c1116e683e6a0c88
+
 diff --git a/src/layout.rs b/src/layout.rs
 --- a/src/layout.rs
 +++ b/src/layout.rs

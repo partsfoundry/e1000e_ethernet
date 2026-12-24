@@ -5,10 +5,12 @@ a full frame is then accepted, so a caller offering a 576-byte buffer is told to
 
 Expected to fail: the harness's `assert!(n <= room)`, on any word with a valid length above room.
 
+Region: 1 src/descriptor.rs receive_verdict sha256:437317c2a7df7692e4352a9c12ea6da4dac2ae788644d457ad6604f05b629a29
+
 diff --git a/src/descriptor.rs b/src/descriptor.rs
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -103,7 +103,7 @@
+@@ -104,7 +104,7 @@
      let errors = (word >> 40) as u8;
      let len = (word & 0xffff) as usize;
      let fits =

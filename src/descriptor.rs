@@ -22,13 +22,14 @@ pub const RECEIVE_ENTRIES: u16 = 64;
 /// Transmit descriptors.
 pub const TRANSMIT_ENTRIES: u16 = 16;
 
-/// Bytes per buffer, matching `RCTL`'s size field of zero.
+/// The standard-frame buffer size, in bytes: one buffer holds any frame of up to
+/// [`MAXIMUM_FRAME_BYTES`]. It matches `RCTL`'s size field of zero.
 pub const BUFFER_BYTES: u64 = 2048;
 
-/// The largest frame either direction carries, in bytes: 1500 bytes of payload, the 14-byte
-/// Ethernet header and one 4-byte virtual local area network (VLAN) tag, no CRC (the device strips
-/// it on receive and appends it on transmit). This is not the maximum transmission unit, which is
-/// the 1500 bytes of payload alone.
+/// The largest standard frame, in bytes, and the largest that either direction carries in a buffer
+/// of [`BUFFER_BYTES`]: 1500 bytes of payload, the 14-byte Ethernet header and one 4-byte virtual
+/// local area network (VLAN) tag, no CRC (the device strips it on receive and appends it on
+/// transmit). This is not the maximum transmission unit, which is the 1500 bytes of payload alone.
 pub const MAXIMUM_FRAME_BYTES: usize = 1518;
 
 /// Receive status: descriptor done. OpenBSD's `E1000_RXD_STAT_DD` (`sys/dev/pci/if_em_hw.h`),

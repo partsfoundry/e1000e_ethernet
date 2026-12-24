@@ -6,10 +6,12 @@ buffers is delivered as if it were the whole frame.
 Expected to fail: the harness's `assert!(receive_verdict(word, room) == ReceiveVerdict::Drop)`, on
 any written word without end-of-packet, with no error bit and a length that fits.
 
+Region: 1 src/descriptor.rs receive_verdict sha256:112fb258fef62b9ef7af3108268b17408a158da9a6b5e0fd7b13a1c35eb0b685
+
 diff --git a/src/descriptor.rs b/src/descriptor.rs
 --- a/src/descriptor.rs
 +++ b/src/descriptor.rs
-@@ -104,7 +104,7 @@ pub fn receive_verdict(word: u64, room: usize) -> ReceiveVerdict {
+@@ -105,7 +105,7 @@
      let len = (word & 0xffff) as usize;
      let fits =
          (14..=MAXIMUM_FRAME_BYTES).contains(&len) && len <= room && len as u64 <= BUFFER_BYTES;

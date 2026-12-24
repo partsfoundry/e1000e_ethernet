@@ -6,15 +6,17 @@ page and into the transmit ring.
 
 Expected to fail: the harness's first assertion, on any index of 256 or more.
 
+Region: 1 src/layout.rs receive_descriptor sha256:2638c040d24c8c75468773e181b84af364cdfcd8c5424df0c1116e683e6a0c88
+
 diff --git a/src/layout.rs b/src/layout.rs
 --- a/src/layout.rs
 +++ b/src/layout.rs
-@@ -26,7 +26,7 @@
- }
- /// Receive descriptor `index`'s offset.
+@@ -28,7 +28,7 @@
+ /// Receive descriptor `index`'s offset in the region laid out for standard frames, reduced the
+ /// same way.
  pub const fn receive_descriptor(index: u16) -> u64 {
 -    RECEIVE_RING_OFFSET_BYTES + (index % RECEIVE_ENTRIES) as u64 * 16
 +    RECEIVE_RING_OFFSET_BYTES + index as u64 * 16
  }
- /// Transmit descriptor `index`'s offset.
- pub const fn transmit_descriptor(index: u16) -> u64 {
+ /// Transmit descriptor `index`'s offset in the region laid out for standard frames, reduced the
+ /// same way.

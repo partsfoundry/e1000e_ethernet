@@ -42,7 +42,9 @@ pub mod platform_controller_hub;
 /// Register offsets in base address register 0 (BAR0). Read from OpenBSD's `if_em_hw.h`; queue 0 only.
 pub mod registers;
 
-/// Offsets inside the DMA region, which the driver allocates contiguous and confines whole.
+/// Offsets inside the DMA region, which the driver allocates contiguous and confines whole. Every
+/// constant and function here describes the region laid out for standard frames: each buffer is
+/// [`BUFFER_BYTES`] long, and a frame is at most [`MAXIMUM_FRAME_BYTES`].
 pub mod layout;
 
 #[cfg(test)]

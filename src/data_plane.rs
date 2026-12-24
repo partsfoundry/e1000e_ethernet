@@ -31,8 +31,9 @@ use super::*;
 ///    address. Under an input-output memory management unit (IOMMU) it is the IOMMU's address,
 ///    not the processor's physical one.
 /// 2. **The memory is valid for the region's length.** It is
-///    [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long, contiguous as the device sees it, and
-///    that span does not run past the top of the address space.
+///    [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long, the length of the region laid out for
+///    standard frames, contiguous as the device sees it, and that span does not run past the top
+///    of the address space.
 /// 3. **Nobody else accesses it.** Apart from the device, the memory is read and written only
 ///    through this trait's methods on this one value: no other mapping, no copy of the value that
 ///    reaches the same memory, no other device.
@@ -308,10 +309,10 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
     ///
     /// # Panics
     ///
-    /// When the region, [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long from its bus address,
-    /// would run past the top of the address space, since every buffer address is the base plus
-    /// an offset. A region that keeps its promises never does; [`DataPlane::try_new`] refuses that
-    /// case instead.
+    /// When the region, which for standard frames is
+    /// [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long from its bus address, would run past the
+    /// top of the address space, since every buffer address is the base plus an offset. A region
+    /// that keeps its promises never does; [`DataPlane::try_new`] refuses that case instead.
     pub fn new(region: R, device: D) -> DataPlane<R, D> {
         match DataPlane::try_new(region, device) {
             Ok(data_plane) => data_plane,
@@ -321,9 +322,9 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
         }
     }
 
-    /// A data plane that owns `region` and `device`, or both back when the region,
-    /// [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long from its bus address, would run past the
-    /// top of the address space. [`DataPlane::new`] without the panic.
+    /// A data plane that owns `region` and `device`, or both back when the region, which for
+    /// standard frames is [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long from its bus address,
+    /// would run past the top of the address space. [`DataPlane::new`] without the panic.
     ///
     /// # Errors
     ///
@@ -594,8 +595,8 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
         Ok(())
     }
 
-    /// Is there a free transmit descriptor right now? Reclaims first. `false` before a
-    /// [`DataPlane::start`] has succeeded.
+    /// Is there room for one frame of [`DataPlane::transmit`] right now? Reclaims first. `false`
+    /// before a [`DataPlane::start`] has succeeded.
     pub fn can_transmit(&mut self) -> bool {
         if !self.started {
             return false;

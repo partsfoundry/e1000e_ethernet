@@ -3,6 +3,14 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- The documentation says which frame size the fixed numbers are for. `BUFFER_BYTES`,
+  `MAXIMUM_FRAME_BYTES` and every constant and function of `layout` describe the region laid out for
+  standard frames, and `DataPlane::new` and `try_new` take a region of that size.
+  `DataPlane::can_transmit` answers whether there is room for one frame of `transmit`, where it
+  spoke of a free transmit descriptor. No value, signature or behavior changes.
+
 ## 0.1.0-pre.9
 
 - Breaking: the physical layer device registers that clause 22 of the Institute of Electrical and

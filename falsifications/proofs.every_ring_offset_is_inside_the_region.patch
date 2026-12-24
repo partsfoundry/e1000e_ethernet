@@ -9,12 +9,12 @@ Expected to fail: the harness's first assertion, on any index of 256 or more.
 diff --git a/src/layout.rs b/src/layout.rs
 --- a/src/layout.rs
 +++ b/src/layout.rs
-@@ -26,7 +26,7 @@
- }
- /// Receive descriptor `index`'s offset.
+@@ -28,7 +28,7 @@
+ /// Receive descriptor `index`'s offset in the region laid out for standard frames, reduced the
+ /// same way.
  pub const fn receive_descriptor(index: u16) -> u64 {
 -    RECEIVE_RING_OFFSET_BYTES + (index % RECEIVE_ENTRIES) as u64 * 16
 +    RECEIVE_RING_OFFSET_BYTES + index as u64 * 16
  }
- /// Transmit descriptor `index`'s offset.
- pub const fn transmit_descriptor(index: u16) -> u64 {
+ /// Transmit descriptor `index`'s offset in the region laid out for standard frames, reduced the
+ /// same way.

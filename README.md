@@ -185,9 +185,10 @@ then was 46cf612d (2026-08-30). The author copied the notice of `if_em.c` and `i
 - The receive ring has 64 descriptors (`RECEIVE_ENTRIES`) and the transmit ring 16
   (`TRANSMIT_ENTRIES`), fixed by constants that shape the region's layout and the proofs. A later
   version may change that.
-- The largest frame is 1518 bytes (`MAXIMUM_FRAME_BYTES`): 1500 bytes of payload, the Ethernet
-  header and one virtual local area network (VLAN) tag. A frame with two tags is dropped on receive
-  and refused on transmit.
+- The crate carries standard frames only, and the region's layout and its 2048-byte buffers
+  (`BUFFER_BYTES`) are for that size. The largest frame is 1518 bytes (`MAXIMUM_FRAME_BYTES`):
+  1500 bytes of payload, the Ethernet header and one virtual local area network (VLAN) tag. A frame
+  with two tags is dropped on receive and refused on transmit.
 - The test doubles are private to the crate's tests. `examples/host_ring.rs` is the fake to start
   from.
 - The crate claims only the 82574L and the Sunrise Point I219 ids (`is_supported_device`). Later platform

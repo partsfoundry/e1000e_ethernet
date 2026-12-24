@@ -26,9 +26,9 @@ pub const TRANSMIT_ENTRIES: u16 = 16;
 /// [`MAXIMUM_FRAME_BYTES`]. It matches `RCTL`'s size field of zero.
 pub const BUFFER_BYTES: u64 = 2048;
 
-/// The largest standard frame, in bytes, which is the largest that a buffer of [`BUFFER_BYTES`]
-/// carries in either direction: 1500 bytes of payload, the 14-byte Ethernet header and one 4-byte
-/// virtual local area network (VLAN) tag, no CRC (the device strips it on receive and appends it on
+/// The largest standard frame, in bytes, and the largest that either direction carries in a buffer
+/// of [`BUFFER_BYTES`]: 1500 bytes of payload, the 14-byte Ethernet header and one 4-byte virtual
+/// local area network (VLAN) tag, no CRC (the device strips it on receive and appends it on
 /// transmit). This is not the maximum transmission unit, which is the 1500 bytes of payload alone.
 pub const MAXIMUM_FRAME_BYTES: usize = 1518;
 

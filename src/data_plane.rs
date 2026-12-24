@@ -31,8 +31,9 @@ use super::*;
 ///    address. Under an input-output memory management unit (IOMMU) it is the IOMMU's address,
 ///    not the processor's physical one.
 /// 2. **The memory is valid for the region's length.** It is
-///    [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long, contiguous as the device sees it, and
-///    that span does not run past the top of the address space.
+///    [`layout::DIRECT_MEMORY_ACCESS_REGION_BYTES`] long, the length of the region laid out for
+///    standard frames, contiguous as the device sees it, and that span does not run past the top
+///    of the address space.
 /// 3. **Nobody else accesses it.** Apart from the device, the memory is read and written only
 ///    through this trait's methods on this one value: no other mapping, no copy of the value that
 ///    reaches the same memory, no other device.

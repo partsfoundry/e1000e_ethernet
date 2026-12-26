@@ -3,7 +3,7 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
-## Unreleased
+## 0.1.0-pre.10
 
 - The documentation says which frame size the fixed numbers are for. `BUFFER_BYTES`,
   `MAXIMUM_FRAME_BYTES` and every constant and function of `layout` describe the region laid out for

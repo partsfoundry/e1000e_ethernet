@@ -37,7 +37,7 @@ the crate does not re-export their types:
 
 ```toml
 [dependencies]
-e1000e_ethernet = { git = "https://github.com/partsfoundry/e1000e_ethernet", rev = "8a5c4ca15565cc78406a9d38abe990304dbffeab" }
+e1000e_ethernet = { git = "https://github.com/partsfoundry/e1000e_ethernet", tag = "v0.1.0-pre.10" }
 memory_address_kinds = { git = "https://github.com/partsfoundry/memory_address_kinds", tag = "v0.1.0-pre.1" }
 ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", tag = "v0.1.0-pre.1" }
 ```

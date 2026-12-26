@@ -32,14 +32,14 @@ cargo build --lib --target x86_64-unknown-none
 
 The crate is not on crates.io: `Cargo.toml` sets `publish = false`, and `docs.rs/e1000e_ethernet`
 does not exist yet. To use it from another project, add it by Git at a release tag or commit, and
-add the two dependencies its interface uses, at the exact revisions `Cargo.toml` names, because the
-crate does not re-export their types:
+add the two dependencies its interface uses, at the exact release tags `Cargo.toml` names, because
+the crate does not re-export their types:
 
 ```toml
 [dependencies]
 e1000e_ethernet = { git = "https://github.com/partsfoundry/e1000e_ethernet", rev = "8a5c4ca15565cc78406a9d38abe990304dbffeab" }
-memory_address_kinds = { git = "https://github.com/partsfoundry/memory_address_kinds", rev = "708ac40ed8bbff77d27d8727938f4d90e5e0404d" }
-ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", rev = "d608c86cd4e83bc9c24069e0b15bbb4b4295e133" }
+memory_address_kinds = { git = "https://github.com/partsfoundry/memory_address_kinds", tag = "v0.1.0-pre.1" }
+ethernet_link_state = { git = "https://github.com/partsfoundry/ethernet_link_state", tag = "v0.1.0-pre.1" }
 ```
 
 The API documentation builds from the checkout with `cargo doc --no-deps --open`.

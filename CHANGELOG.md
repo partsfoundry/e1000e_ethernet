@@ -10,6 +10,9 @@ sentence beside it.
   standard frames, and `DataPlane::new` and `try_new` take a region of that size.
   `DataPlane::can_transmit` answers whether there is room for one frame of `transmit`, where it
   spoke of a free transmit descriptor. No value, signature or behavior changes.
+- `memory_address_kinds` and `ethernet_link_state` move from commit pins to the release tag
+  `v0.1.0-pre.1`. A caller that pins either by `rev` must name the same `tag`, because Cargo reads
+  the two as different sources and the types do not match.
 
 ## 0.1.0-pre.9
 

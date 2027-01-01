@@ -7,10 +7,7 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directories:
-      - /
-      - /fuzz
-      - /tests/qemu-smoke
+    directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -25,10 +22,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      release-tag-pins:
-        patterns:
-          - "memory_address_kinds"
-          - "ethernet_link_state"
   - package-ecosystem: github-actions
     directory: /
     schedule:

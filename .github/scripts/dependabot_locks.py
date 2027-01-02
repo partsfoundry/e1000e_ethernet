@@ -367,6 +367,9 @@ def plan(repository, pull_request, github_output):
     reason = refusal(pull, files, repository)
     if reason is not None:
         print(f"dependabot-locks: skipping: {reason}")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as handle:
+                handle.write("skipped=true\n")
         return 0
     again = api(f"repos/{repository}/pulls/{pull_request}")
     if again.get("head", {}).get("sha") != pull.get("head", {}).get("sha"):
@@ -381,6 +384,9 @@ def plan(repository, pull_request, github_output):
     changed = pins_changed(base_manifest, head_manifest)
     if not changed:
         print("dependabot-locks: skipping: no release-tag pin moved")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as handle:
+                handle.write("skipped=true\n")
         return 0
     branch = again["head"]["ref"]
     print(

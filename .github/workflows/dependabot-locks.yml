@@ -1,0 +1,200 @@
+# Refresh the pins and locks a Dependabot cargo pull request leaves behind. Name: provisional.
+#
+# `.github/dependabot.yml` is a shared copy from partsfoundry/crate-workflows and covers only the
+# root workspace. `fuzz/` and `tests/qemu-smoke/` are workspaces of their own, and
+# `ethernet_physical_layer_device` pins `ethernet_link_state`. A Dependabot bump of a release-tag
+# pin therefore leaves the two nested locks on the old tag, and a bump of `ethernet_link_state`
+# leaves two copies of the crate in the root lock until `ethernet_physical_layer_device` moves.
+# This workflow moves `ethernet_physical_layer_device` first, syncs the nested manifests, refreshes
+# the three locks, and pushes one app commit to the Dependabot branch.
+#
+# It runs only for a pull request Dependabot opened in this repository, or a dispatch naming one.
+# It checks out that branch as data and runs no code from it: the script runs from the base
+# checkout. `docs/dependabot.md` has the practice.
+#
+# BUGS: the workflow cannot cut an `ethernet_physical_layer_device` release. When no release tag
+# pins the new `ethernet_link_state` tag yet, the job fails and holds the pull request with
+# `held-by-lane` until a person cuts that release and runs this workflow again.
+name: dependabot locks
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: The Dependabot pull request to refresh.
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  refresh:
+    name: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request && github.event.pull_request.user.login == 'dependabot[bot]') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: dependabot-locks-${{ github.event.pull_request.number || inputs.pull-request }}
+      cancel-in-progress: false
+    env:
+      NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pull-request || github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: base_checkout_first
+        timeout-minutes: 2
+        continue-on-error: true  # outcome: re-raised
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        timeout-minutes: 3
+        if: steps.base_checkout_first.outcome != 'success'
+        with:
+          persist-credentials: false
+      - name: mint the release app's installation token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.SMELTER_APP_ID }}
+          private-key: ${{ secrets.SMELTER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ env.NUMBER }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/dependabot_locks.py plan \
+            --repository "$GITHUB_REPOSITORY" --pull-request "$NUMBER" \
+            --github-output "$GITHUB_OUTPUT" 2>&1 | tee "$RUNNER_TEMP/dependabot-locks.log"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: head_checkout_first
+        if: steps.plan.outputs.head != ''
+        timeout-minutes: 2
+        continue-on-error: true  # outcome: re-raised
+        with:
+          ref: ${{ steps.plan.outputs.head }}
+          path: head
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.head != '' && steps.head_checkout_first.outcome != 'success'
+        timeout-minutes: 3
+        with:
+          ref: ${{ steps.plan.outputs.head }}
+          path: head
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
+      - name: rust
+        if: steps.plan.outputs.head != ''
+        run: rustup toolchain install stable --profile minimal
+      - name: refresh the pins and the locks
+        id: refresh
+        if: steps.plan.outputs.head != ''
+        env:
+          HEAD_COMMIT: ${{ steps.plan.outputs.head }}
+          BASE_COMMIT: ${{ steps.plan.outputs.base }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/dependabot_locks.py refresh \
+            --dir head --head "$HEAD_COMMIT" --base "$BASE_COMMIT" \
+            2>&1 | tee "$RUNNER_TEMP/dependabot-locks.log"
+      - name: push the refresh commit
+        id: push
+        if: steps.refresh.outcome == 'success'
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          HEAD_COMMIT: ${{ steps.plan.outputs.head }}
+          BRANCH: ${{ steps.plan.outputs.branch }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git -C head status --porcelain --untracked-files=no)" ]; then
+            echo "the pins and locks are already current; nothing to push"
+            exit 0
+          fi
+          url="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          current="$(git ls-remote "$url" "refs/heads/${BRANCH}" | cut -f1)"
+          if [ "$current" != "$HEAD_COMMIT" ]; then
+            echo "the branch moved from $HEAD_COMMIT to $current; the run for that push decides"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -C head config user.name "${APP_SLUG}[bot]"
+          git -C head config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git -C head add -u
+          git -C head commit -m "Move the pins and refresh the locks" -m "[dependabot skip]"
+          if ! git -C head push "$url" "HEAD:refs/heads/${BRANCH}"; then
+            current="$(git ls-remote "$url" "refs/heads/${BRANCH}" | cut -f1)"
+            if [ "$current" != "$HEAD_COMMIT" ]; then
+              echo "the branch moved to $current before the push; the run for that push decides"
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit 1
+          fi
+      - name: release the hold
+        if: steps.refresh.outcome == 'success' && steps.push.outputs.stale != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          NUMBER: ${{ env.NUMBER }}
+        run: |
+          set -euo pipefail
+          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id" | head -n 1 || true)"
+          if [ -z "$id" ]; then
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/held-by-lane" -X DELETE >/dev/null 2>&1 || true
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" -X DELETE >/dev/null
+          echo "hold released"
+      - name: hold on failure
+        if: failure() && steps.app.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          NUMBER: ${{ env.NUMBER }}
+          HEAD_COMMIT: ${{ steps.plan.outputs.head }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/dependabot-locks.log"
+          tail="$(tail -n 40 "$log" 2>/dev/null || true)"
+          if [ -z "$tail" ]; then
+            tail="the job failed before it wrote a message"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f 'labels[]=held-by-lane' >/dev/null
+          body="$RUNNER_TEMP/hold.md"
+          {
+            echo '<!-- dependabot-locks: hold -->'
+            echo
+            echo "The dependabot locks job could not refresh this pull request${HEAD_COMMIT:+ at \`$HEAD_COMMIT\`}. It holds the pull request with \`held-by-lane\` until the job succeeds."
+            echo
+            echo '~~~'
+            printf '%s\n' "$tail"
+            echo '~~~'
+            echo
+            echo 'Fix the cause in the log, then run the `dependabot locks` workflow from the Actions tab with this pull request number.'
+          } > "$body"
+          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id" | head -n 1 || true)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$body" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@"$body" >/dev/null
+          fi
+          echo "held with held-by-lane; see the comment"

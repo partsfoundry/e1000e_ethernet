@@ -155,16 +155,17 @@ jobs:
           NUMBER: ${{ env.NUMBER }}
         run: |
           set -euo pipefail
+          ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id")"
+          id="${ids%%$'\n'*}"
+          if [ -z "$id" ]; then
+            exit 0
+          fi
           if ! out="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/held-by-lane" -X DELETE 2>&1)"; then
             case "$out" in
               *"Label does not exist"*) ;;
               *) printf '%s\n' "$out" >&2; exit 1 ;;
             esac
-          fi
-          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
-            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id" | head -n 1 || true)"
-          if [ -z "$id" ]; then
-            exit 0
           fi
           gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" -X DELETE >/dev/null
           echo "hold released"
@@ -182,7 +183,6 @@ jobs:
           if [ -z "$tail" ]; then
             tail="the job failed before it wrote a message"
           fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f 'labels[]=held-by-lane' >/dev/null
           body="$RUNNER_TEMP/hold.md"
           {
             echo '<!-- dependabot-locks: hold -->'
@@ -195,11 +195,13 @@ jobs:
             echo
             echo 'Fix the cause in the log, then run the `dependabot locks` workflow from the Actions tab with this pull request number.'
           } > "$body"
-          id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
-            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id" | head -n 1 || true)"
+          ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"${APP_SLUG}[bot]\" and (.body | startswith(\"<!-- dependabot-locks: hold -->\"))) | .id")"
+          id="${ids%%$'\n'*}"
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$body" >/dev/null
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@"$body" >/dev/null
           fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f 'labels[]=held-by-lane' >/dev/null
           echo "held with held-by-lane; see the comment"

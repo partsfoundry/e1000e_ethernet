@@ -1,4 +1,5 @@
 use super::Hardware;
+use crate::VirtualDeviceAddress;
 
 /// PCI configuration offset of the descriptor ring status word (`PCICFG_DESC_RING_STATUS`,
 /// OpenBSD's `sys/dev/pci/if_em.h`, then FreeBSD's `sys/dev/e1000/if_em.h`).
@@ -161,16 +162,21 @@ pub fn empty_descriptor_rings(
     }
     // The halves share no bit, so their sum is the joined address, and unlike an OR no mutation of
     // the sum survives a test that gives both halves a value.
-    let base = u64::from(hardware.read(TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER))
-        + (u64::from(hardware.read(TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER)) << 32);
+    let base = VirtualDeviceAddress::new(
+        u64::from(hardware.read(TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER))
+            + (u64::from(hardware.read(TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER))
+                << 32),
+    );
     // The tail is reduced modulo this crate's ring below, which is the device's ring only when
     // the length agrees as well as the base.
-    let transmit_ring = region
+    let Some(transmit_ring) = region
         .direct_memory_access_bus_address()
-        .get()
-        .wrapping_add(crate::layout::TRANSMIT_RING_OFFSET_BYTES);
+        .checked_add(crate::layout::TRANSMIT_RING_OFFSET_BYTES)
+    else {
+        return EmptiedRings::ForeignTransmitRing { base: base.get() };
+    };
     if base != transmit_ring || transmit_descriptor_length != TRANSMIT_RING_LENGTH_BYTES {
-        return EmptiedRings::ForeignTransmitRing { base };
+        return EmptiedRings::ForeignTransmitRing { base: base.get() };
     }
     let transmit_control = hardware.read(TRANSMIT_CONTROL_REGISTER);
     hardware.write(
@@ -180,7 +186,7 @@ pub fn empty_descriptor_rings(
     let tail =
         hardware.read(TRANSMIT_DESCRIPTOR_TAIL_REGISTER) % u32::from(crate::TRANSMIT_ENTRIES);
     let descriptor_offset = crate::layout::transmit_descriptor(tail as u16);
-    region.write_u64(descriptor_offset, transmit_ring);
+    region.write_u64(descriptor_offset, transmit_ring.get());
     region.write_u64(
         descriptor_offset + 8,
         dummy_transmit_descriptor_command_word(),
@@ -197,15 +203,20 @@ pub fn empty_descriptor_rings(
     // Receive is switched on below, so the device must hold the region's receive ring, at its
     // base and of its length, before anything of the receive half runs. The halves are joined as
     // the transmit base is.
-    let base = u64::from(hardware.read(RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER))
-        + (u64::from(hardware.read(RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER)) << 32);
+    let base = VirtualDeviceAddress::new(
+        u64::from(hardware.read(RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER))
+            + (u64::from(hardware.read(RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER))
+                << 32),
+    );
     let receive_descriptor_length = hardware.read(RECEIVE_DESCRIPTOR_LENGTH_BYTES_REGISTER);
-    let receive_ring = region
+    let Some(receive_ring) = region
         .direct_memory_access_bus_address()
-        .get()
-        .wrapping_add(crate::layout::RECEIVE_RING_OFFSET_BYTES);
+        .checked_add(crate::layout::RECEIVE_RING_OFFSET_BYTES)
+    else {
+        return EmptiedRings::ForeignReceiveRing { base: base.get() };
+    };
     if base != receive_ring || receive_descriptor_length != RECEIVE_RING_LENGTH_BYTES {
-        return EmptiedRings::ForeignReceiveRing { base };
+        return EmptiedRings::ForeignReceiveRing { base: base.get() };
     }
     let receive_control = hardware.read(RECEIVE_CONTROL_REGISTER);
     hardware.write(

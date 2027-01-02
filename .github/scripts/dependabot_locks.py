@@ -301,6 +301,14 @@ def choose_phy_tag(tags, load, link_git, link_tag):
     return None
 
 
+def resolve_phy_tag(phy_pin, load, list_tags, link_git, link_tag):
+    """Keep the head's physical layer device tag when it already pins the link tag."""
+    tag = phy_pin.get("tag")
+    if tag and choose_phy_tag([tag], load, link_git, link_tag) == tag:
+        return tag
+    return choose_phy_tag(list_tags(), load, link_git, link_tag)
+
+
 def lock_packages(text):
     """The `[[package]]` entries of a Cargo.lock."""
     return tomllib.loads(text).get("package", [])
@@ -440,9 +448,12 @@ def refresh(directory, head, base):
         phy_git = phy_pin.get("git")
         if not phy_git:
             raise RuntimeError("ethernet_physical_layer_device must be pinned by git")
-        tags = repo_tags(phy_git)
-        chosen = choose_phy_tag(
-            tags, lambda tag: repo_cargo(phy_git, tag), link_git, link_tag
+        chosen = resolve_phy_tag(
+            phy_pin,
+            lambda tag: repo_cargo(phy_git, tag),
+            lambda: repo_tags(phy_git),
+            link_git,
+            link_tag,
         )
         if chosen is None:
             raise RuntimeError(
@@ -866,6 +877,52 @@ def selftest():
         )
         is None,
         "returns None when no tag pins the link tag",
+    )
+    load_phy = lambda tag: phy_manifests[tag]
+    list_phy_tags = lambda: phy_tags
+    ok(
+        resolve_phy_tag(
+            {"tag": "v0.1.0"},
+            load_phy,
+            list_phy_tags,
+            link_url,
+            "v0.1.0-pre.1",
+        )
+        == "v0.1.0",
+        "keeps the head's tag when it pins the link tag",
+    )
+    ok(
+        resolve_phy_tag(
+            {"rev": "a" * 40},
+            load_phy,
+            list_phy_tags,
+            link_url,
+            "v0.1.0-pre.1",
+        )
+        == "v0.2.0",
+        "returns the newest matching tag when the pin is a rev",
+    )
+    ok(
+        resolve_phy_tag(
+            {"tag": "v0.0.9"},
+            load_phy,
+            list_phy_tags,
+            link_url,
+            "v0.1.0-pre.1",
+        )
+        == "v0.2.0",
+        "returns the newest matching tag when the head's tag does not match",
+    )
+    ok(
+        resolve_phy_tag(
+            {"rev": "a" * 40},
+            load_phy,
+            list_phy_tags,
+            link_url,
+            "v9.9.9",
+        )
+        is None,
+        "returns None when no tag matches",
     )
 
     print(f"dependabot-locks selftest: {count} cases pass")

@@ -545,7 +545,7 @@ def refresh(directory, head, base):
             ],
             cwd=directory,
             stdout=subprocess.DEVNULL,
-            capture_output=True,
+            stderr=subprocess.PIPE,
             text=True,
         )
         if result.returncode != 0:
@@ -565,7 +565,7 @@ def refresh(directory, head, base):
             ],
             cwd=directory,
             stdout=subprocess.DEVNULL,
-            capture_output=True,
+            stderr=subprocess.PIPE,
             text=True,
         )
         if result.returncode != 0:

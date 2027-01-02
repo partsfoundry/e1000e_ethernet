@@ -182,6 +182,9 @@ fuzz_target!(|input: &[u8]| {
         other_ring
     };
     let bus_address = transmit_ring.wrapping_sub(layout::TRANSMIT_RING_OFFSET_BYTES);
+    let region_transmit_ring = VirtualDeviceAddress::new(bus_address)
+        .checked_add(layout::TRANSMIT_RING_OFFSET_BYTES)
+        .map(VirtualDeviceAddress::get);
     // Half the inputs give the device the caller's receive ring, and half give it this crate's
     // receive ring length, so the receive half runs past its check.
     let receive_ring = bus_address.wrapping_add(layout::RECEIVE_RING_OFFSET_BYTES);
@@ -251,7 +254,7 @@ fuzz_target!(|input: &[u8]| {
         assert_eq!(events.len(), 1);
         return;
     }
-    if device_base != transmit_ring || length != ring_length {
+    if region_transmit_ring != Some(device_base) || length != ring_length {
         assert_eq!(
             result,
             EmptiedRings::ForeignTransmitRing { base: device_base }

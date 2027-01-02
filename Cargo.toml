@@ -53,6 +53,6 @@ doc_markdown = "warn"
 # The link report every Ethernet driver gives: `LinkReport::Checked` carries its `Link`.
 ethernet_link_state = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/ethernet_link_state", tag = "v0.1.0-pre.1" }
 # The clause 22 registers every Ethernet physical layer device has: their numbers and typed values.
-ethernet_physical_layer_device = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/ethernet_physical_layer_device", rev = "11ede980509bc0f3c9327f87ef9edb7386b5bf76" }
+ethernet_physical_layer_device = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/ethernet_physical_layer_device", tag = "v0.1.0-pre.1" }
 # The address kinds: the bus address of the region is a `VirtualDeviceAddress`, not a bare `u64`.
 memory_address_kinds = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/memory_address_kinds", tag = "v0.1.0-pre.1" }

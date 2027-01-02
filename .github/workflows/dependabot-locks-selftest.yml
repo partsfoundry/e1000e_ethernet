@@ -1,0 +1,41 @@
+# Run the dependabot locks script's self-test on every pull request. Name: provisional.
+#
+# `.github/workflows/dependabot-locks.yml` runs on `pull_request_target` and runs the base
+# checkout's copy of the script, so a step there would test only the base. This workflow runs on
+# `pull_request`, checks out the pull request's head with read-only permissions and no secret, and
+# runs `--selftest`.
+name: dependabot locks selftest
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  selftest:
+    name: selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: checkout_first
+        timeout-minutes: 2
+        continue-on-error: true  # outcome: re-raised
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        timeout-minutes: 3
+        if: steps.checkout_first.outcome != 'success'
+        with:
+          persist-credentials: false
+      - name: run the script self-test
+        run: python3 .github/scripts/dependabot_locks.py --selftest

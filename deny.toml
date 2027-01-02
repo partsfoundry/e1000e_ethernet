@@ -24,7 +24,10 @@ allow = [
 ]
 
 [bans]
-multiple-versions = "warn"
+# A Dependabot bump of a release-tag pin before the crate that pins it moves leaves two copies of
+# the crate in the root lock; refuse any duplicate version so the required supply-chain check
+# fails (issue #125).
+multiple-versions = "deny"
 wildcards = "deny"
 
 [sources]

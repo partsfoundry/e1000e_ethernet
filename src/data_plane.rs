@@ -189,7 +189,7 @@ impl core::error::Error for StartError {}
 pub struct DataPlane<R: DirectMemoryAccessRegion, D: Tails + Hardware> {
     /// `None` only inside [`DataPlane::stop`] and [`Drop::drop`], once the two are taken out.
     owned: Option<Owned<R, D>>,
-    bus_address: u64,
+    bus_address: VirtualDeviceAddress,
     /// The last [`DataPlane::start`] succeeded: the device's rings are this region's.
     started: bool,
     receive_next: u16,
@@ -267,15 +267,24 @@ fn stop_direct_memory_access(device: &mut impl Hardware) -> bool {
     false
 }
 
+/// The bus address `offset` bytes into the region at `bus_address`.
+/// [`DataPlane::try_new`] refused a region that would run past the top of the address space, so
+/// every offset the data plane uses stays inside it.
+fn bus_address_at_offset(bus_address: VirtualDeviceAddress, offset: u64) -> VirtualDeviceAddress {
+    bus_address
+        .checked_add(offset)
+        .expect("the region fits from its base, checked by try_new")
+}
+
 /// Both descriptor rings of the region at `bus_address`: base, length, head and tail, each tail at
 /// zero, so both rings are empty until the data plane posts to them. The device must have receive
 /// and transmit disabled, as [`DataPlane::start`] checks: a ring's base must not change under a
 /// running device.
-fn program_descriptor_rings(device: &mut impl Hardware, bus_address: u64) {
+fn program_descriptor_rings(device: &mut impl Hardware, bus_address: VirtualDeviceAddress) {
     use platform_controller_hub::flush::{RECEIVE_RING_LENGTH_BYTES, TRANSMIT_RING_LENGTH_BYTES};
     let rings = [
         (
-            bus_address.wrapping_add(layout::RECEIVE_RING_OFFSET_BYTES),
+            bus_address_at_offset(bus_address, layout::RECEIVE_RING_OFFSET_BYTES),
             RECEIVE_RING_LENGTH_BYTES,
             registers::RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
             registers::RECEIVE_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
@@ -284,7 +293,7 @@ fn program_descriptor_rings(device: &mut impl Hardware, bus_address: u64) {
             registers::RECEIVE_DESCRIPTOR_TAIL_REGISTER,
         ),
         (
-            bus_address.wrapping_add(layout::TRANSMIT_RING_OFFSET_BYTES),
+            bus_address_at_offset(bus_address, layout::TRANSMIT_RING_OFFSET_BYTES),
             TRANSMIT_RING_LENGTH_BYTES,
             registers::TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
             registers::TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
@@ -294,6 +303,7 @@ fn program_descriptor_rings(device: &mut impl Hardware, bus_address: u64) {
         ),
     ];
     for (base, length, low, high, length_register, head, tail) in rings {
+        let base = base.get();
         device.write(low, base as u32);
         device.write(high, (base >> 32) as u32);
         device.write(length_register, length);
@@ -330,7 +340,7 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
     ///
     /// The region and the device, untouched, when the region would wrap.
     pub fn try_new(region: R, device: D) -> Result<DataPlane<R, D>, (R, D)> {
-        let bus_address = region.direct_memory_access_bus_address().get();
+        let bus_address = region.direct_memory_access_bus_address();
         if bus_address
             .checked_add(layout::DIRECT_MEMORY_ACCESS_REGION_BYTES)
             .is_none()
@@ -467,7 +477,7 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
             let descriptor_offset = layout::receive_descriptor(index);
             region.write_u64(
                 descriptor_offset,
-                bus_address + layout::receive_buffer(index),
+                bus_address_at_offset(bus_address, layout::receive_buffer(index)).get(),
             );
             region.write_u64(descriptor_offset + 8, 0);
         }
@@ -542,7 +552,7 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
             // then hand the slot back by making it the tail.
             region.write_u64(
                 descriptor_offset,
-                bus_address + layout::receive_buffer(self.receive_next),
+                bus_address_at_offset(bus_address, layout::receive_buffer(self.receive_next)).get(),
             );
             region.write_u64(descriptor_offset + 8, 0);
             device.barrier();
@@ -583,7 +593,7 @@ impl<R: DirectMemoryAccessRegion, D: Tails + Hardware> DataPlane<R, D> {
         let descriptor_offset = layout::transmit_descriptor(transmit_next);
         region.write_u64(
             descriptor_offset,
-            bus_address + layout::transmit_buffer(transmit_next),
+            bus_address_at_offset(bus_address, layout::transmit_buffer(transmit_next)).get(),
         );
         region.write_u64(
             descriptor_offset + 8,

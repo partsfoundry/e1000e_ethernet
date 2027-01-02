@@ -582,3 +582,55 @@ fn the_flush_runs_the_receive_ring_when_both_halves_of_its_base_agree() {
         RECEIVE_CONTROL | 0x2
     )));
 }
+
+/// A region whose bus address plus the transmit ring's offset leaves the address space is not the
+/// device's ring: the checked addition answers `None`, which is foreign like any other base, and
+/// nothing is written.
+#[test]
+fn the_flush_refuses_a_transmit_ring_past_the_top_of_the_address_space() {
+    use crate::registers::{
+        TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
+        TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
+        TRANSMIT_DESCRIPTOR_LENGTH_BYTES_REGISTER,
+    };
+    let required = flush::DESCRIPTOR_RING_FLUSH_REQUIRED;
+    let device_ring: u64 = 0x800;
+    let log = Log::default();
+    let values = [
+        (
+            registers::FUTURE_EXTENDED_NON_VOLATILE_MEMORY_11_REGISTER,
+            0x1 | flush::FUTURE_EXTENDED_NON_VOLATILE_MEMORY_11_DISABLE_MULR_FIX,
+        ),
+        (TRANSMIT_DESCRIPTOR_LENGTH_BYTES_REGISTER, 256),
+        (
+            TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_LOW_REGISTER,
+            device_ring as u32,
+        ),
+        (
+            TRANSMIT_DESCRIPTOR_BASE_PHYSICAL_ADDRESS_HIGH_REGISTER,
+            (device_ring >> 32) as u32,
+        ),
+    ]
+    .into_iter()
+    .collect();
+    let mut hardware = Registers { values, log: &log };
+    let mut rings = Ring {
+        statuses: std::vec![required],
+        log: &log,
+    };
+    let mut region = LoggedRegion {
+        bus_address: device_ring.wrapping_sub(crate::layout::TRANSMIT_RING_OFFSET_BYTES),
+        log: &log,
+    };
+    let outcome = flush::empty_descriptor_rings(&mut hardware, &mut rings, &mut region);
+    assert_eq!(
+        outcome,
+        flush::EmptiedRings::ForeignTransmitRing { base: device_ring }
+    );
+    let steps = log.into_inner();
+    let writes: std::vec::Vec<_> = steps
+        .iter()
+        .filter(|s| matches!(s, Step::Write(..) | Step::RegionWrite(..)))
+        .collect();
+    assert_eq!(writes, [&MULR_FIX_DISABLED]);
+}
